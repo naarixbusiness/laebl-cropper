@@ -8,6 +8,7 @@ import { closePdf, cropCanvas, isPasswordError, openPdf, readPage, renderPage, v
 import { asPdfBytes, fileKind } from './image-input.js';
 import { contentName, filesFromText } from './paste.js';
 import { drawSheetPreview } from './preview.js';
+import { showSheetViewer } from './sheet-viewer.js';
 import * as store from './store.js';
 
 const PREVIEW_SCALE = 1.5;
@@ -599,6 +600,7 @@ function updatePreview() {
   $('#sheet-index').textContent = `${all.length ? sheetIndex + 1 : 0} / ${all.length}`;
   $('#prev-sheet').disabled = sheetIndex === 0;
   $('#next-sheet').disabled = sheetIndex >= all.length - 1;
+  $('#full-view').disabled = !all.length;
 }
 
 $('#prev-sheet').addEventListener('click', () => {
@@ -626,19 +628,7 @@ async function exportPdf(mode) {
   toast('Creating PDF…');
   try {
     const chosen = activeLabels();
-    const items = [];
-    for (const label of chosen) {
-      const file = files.get(label.fileId);
-      const page = await file.doc.getPage(label.pageIndex + 1);
-      items.push({ ...label, vector: file.vector, rotation: page.rotate, pdfBox: viewCropToPdfBox(page, label.crop) });
-    }
-    const bytes = await buildSheets(
-      items,
-      new Map([...files].map(([id, f]) => [id, f.bytes])),
-      perPage(),
-      renderLabelPng,
-      { cutLines: cutLinesInput.checked, reviewCard: reviewCardInput.checked },
-    );
+    const bytes = await buildPdf(chosen);
     const platform = printFilter();
     const name = `labels-${platform ? `${platform}-` : ''}${new Date().toISOString().slice(0, 10)}.pdf`;
     let shared = false;
@@ -661,6 +651,42 @@ async function exportPdf(mode) {
     updateSummary();
   }
 }
+
+// The print PDF for these labels, with the current print settings.
+async function buildPdf(chosen) {
+  const items = [];
+  for (const label of chosen) {
+    const file = files.get(label.fileId);
+    const page = await file.doc.getPage(label.pageIndex + 1);
+    items.push({ ...label, vector: file.vector, rotation: page.rotate, pdfBox: viewCropToPdfBox(page, label.crop) });
+  }
+  return buildSheets(
+    items,
+    new Map([...files].map(([id, f]) => [id, f.bytes])),
+    perPage(),
+    renderLabelPng,
+    { cutLines: cutLinesInput.checked, reviewCard: reviewCardInput.checked },
+  );
+}
+
+// Full-screen look at the real PDF (same as Download), without downloading or marking printed.
+async function openFullView() {
+  const chosen = activeLabels();
+  if (!chosen.length || busy) return;
+  busy = true;
+  updateSummary();
+  toast('Preparing full view…');
+  try {
+    await showSheetViewer(await buildPdf(chosen), sheetIndex);
+  } catch (err) {
+    showError(`Could not show the full view: ${err.message}`);
+  } finally {
+    busy = false;
+    updateSummary();
+  }
+}
+$('#full-view').addEventListener('click', openFullView);
+previewCanvas.addEventListener('click', openFullView);
 
 // Remembers what went into the PDF; reprint requests are done once it's printed.
 async function markPrinted(chosen) {
