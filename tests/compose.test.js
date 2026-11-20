@@ -1,10 +1,17 @@
-import { readFileSync } from 'fs';
-import { PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFRawStream, StandardFonts } from 'pdf-lib';
 import pako from 'pako';
 import { describe, expect, it } from 'vitest';
 import { buildSheets } from '../src/compose.js';
 
-const meesho = new Uint8Array(readFileSync(new URL('../samples/meesho.pdf', import.meta.url)));
+// A stand-in label page (samples/ is git-ignored, so tests make their own PDF).
+async function sourcePdf() {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  page.drawRectangle({ x: 40, y: 450, width: 280, height: 360, borderWidth: 2 });
+  page.drawText('SHIP TO: TEST CUSTOMER', { x: 60, y: 760, size: 14, font: await doc.embedFont(StandardFonts.Helvetica) });
+  return doc.save();
+}
+const source = await sourcePdf();
 // 1 x 1 black PNG
 const PNG = Uint8Array.from(
   atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=='),
@@ -30,7 +37,7 @@ async function sheetContent(bytes) {
 }
 
 async function build(options, vector = true, label = {}) {
-  const page = (await PDFDocument.load(meesho)).getPage(0);
+  const page = (await PDFDocument.load(source)).getPage(0);
   const { width, height } = page.getSize();
   const labels = [0, 1].map((i) => ({
     key: `f:0:${i}`,
@@ -43,7 +50,7 @@ async function build(options, vector = true, label = {}) {
     vector,
     ...label,
   }));
-  return buildSheets(labels, new Map([['f', meesho]]), 4, async () => PNG, options);
+  return buildSheets(labels, new Map([['f', source]]), 4, async () => PNG, options);
 }
 
 describe('buildSheets with the review card', () => {
