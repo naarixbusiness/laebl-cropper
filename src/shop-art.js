@@ -2,15 +2,18 @@
 // (y grows down). Same part format as the card shapes: { d, stroke } is an outline,
 // fill: true a small solid dot, fill: 'white' paints over the lines behind it.
 
-const star = (cx, cy, r) => {
-  const pts = [];
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const rr = i % 2 ? r * 0.45 : r;
-    pts.push(`${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`);
-  }
-  return `M${pts.join(' L')} Z`;
+// "SHOP" in simple stroke letters, 10 units tall, centred on the sign.
+const letters = (x, y) => {
+  const S = `M${x + 9},${y + 1.5} Q${x + 8},${y} ${x + 4.5},${y} Q${x},${y} ${x},${y + 2.7} Q${x},${y + 5} ${x + 4.5},${y + 5} Q${x + 9},${y + 5} ${x + 9},${y + 7.5} Q${x + 9},${y + 10} ${x + 4.5},${y + 10} Q${x + 1},${y + 10} ${x},${y + 8.5}`;
+  const hx = x + 14;
+  const H = `M${hx},${y} L${hx},${y + 10} M${hx + 9},${y} L${hx + 9},${y + 10} M${hx},${y + 5} L${hx + 9},${y + 5}`;
+  const ox = x + 28;
+  const O = `M${ox},${y + 5} a4.5,5 0 1,0 9,0 a4.5,5 0 1,0 -9,0 Z`;
+  const px = x + 42;
+  const P = `M${px},${y + 10} L${px},${y} L${px + 5.5},${y} Q${px + 9},${y} ${px + 9},${y + 2.7} Q${px + 9},${y + 5.4} ${px + 5.5},${y + 5.4} L${px},${y + 5.4}`;
+  return `${S} ${H} ${O} ${P}`;
 };
+const SHOP_LETTERS = letters(50 - 25.5, 11);
 
 // Striped awning with a scalloped edge: 6 stripes between x 6 and 94.
 const AWNING_TOP = 30;
@@ -24,10 +27,10 @@ export const SHOP = [
   { d: 'M2,96 L98,96', stroke: 2.6 },
   // walls
   { d: 'M12,42 L12,96 M88,42 L88,96', stroke: 3 },
-  // sign board on two posts, with three stars
+  // sign board on two posts, saying SHOP
   { d: 'M24,26 L24,30 M76,26 L76,30', stroke: 2.4 },
   { d: 'M14,6 L86,6 L86,26 L14,26 Z', fill: 'white', stroke: 3 },
-  { d: `${star(34, 16, 6)} ${star(50, 16, 6)} ${star(66, 16, 6)}`, stroke: 1.8 },
+  { d: SHOP_LETTERS, stroke: 2.4 },
   // awning
   { d: `M6,${AWNING_TOP} L94,${AWNING_TOP} L94,${AWNING_BOTTOM} ${scallops} Z`, fill: 'white', stroke: 3 },
   { d: stripes, stroke: 2 },
