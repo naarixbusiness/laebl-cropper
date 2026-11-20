@@ -133,7 +133,9 @@ for (const el of $$('.js-paste-help')) el.addEventListener('click', () => showPa
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg'];
 
-$('#paste-btn').addEventListener('click', async () => {
+// Every Paste button (the card under the drop zone, the bar pinned under the header on phones,
+// the side panel on desktop) does the same thing, so Paste is always in reach while scrolling.
+async function pasteFromClipboard() {
   try {
     // iOS shows its "Paste" bubble before either call returns.
     if (navigator.clipboard?.read) {
@@ -155,7 +157,8 @@ $('#paste-btn').addEventListener('click', async () => {
     // NotAllowedError: the "Paste" bubble was dismissed (or permission refused).
     if (err.name !== 'NotAllowedError') showPasteHelp(`Could not read the clipboard (${err.message}).`);
   }
-});
+}
+for (const el of $$('.js-paste')) el.addEventListener('click', pasteFromClipboard);
 
 document.addEventListener('paste', async (e) => {
   if (e.target.closest?.('input, textarea, [contenteditable]')) return;

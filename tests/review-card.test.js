@@ -35,7 +35,7 @@ describe('reviewTarget', () => {
     });
     expect(reviewTarget({ platform: 'meesho' })).toEqual({
       url: 'https://www.meesho.com/',
-      steps: ['1 Scan', '2 Profile > My Orders', '3 Rate'],
+      steps: ['1 Scan', '2 Profile > Orders', '3 Rate'],
     });
     expect(reviewTarget({ platform: 'unknown' })).toEqual({ url: null, steps: null });
   });
@@ -117,6 +117,20 @@ describe('order steps', () => {
         const lines = stepLines(platform, box, `k${i}`);
         expect(lines.join(' > ')).toBe(steps.join(' > '));
         for (const l of lines) expect(l).toMatch(/^\d /); // every line starts at a step
+      }
+    }
+  });
+});
+
+describe('review steps never break across lines', () => {
+  it.each(['amazon', 'flipkart', 'meesho'])('keeps the taps on one line for every labels-per-page (%s)', async (platform) => {
+    const { computeSlots, cardHeight } = await import('../src/layout.js');
+    for (const per of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+      const slot = computeSlots(per)[0];
+      const box = { x: slot.x, y: slot.y, width: slot.width, height: cardHeight(slot) };
+      for (let k = 0; k < 120; k++) {
+        const steps = cardShapes({ key: `k${k}`, platform, asin: null }, box).filter((s) => s.type === 'text' && s.bold);
+        expect(steps, `${platform} ${per}-up`).toHaveLength(1);
       }
     }
   });

@@ -54,7 +54,7 @@ export function reviewTarget({ platform, asin }) {
   if (platform === 'amazon') return { url: 'https://www.amazon.in/gp/css/order-history', steps: ORDER_STEPS };
   if (platform === 'flipkart') return { url: 'https://www.flipkart.com/account/orders', steps: ORDER_STEPS };
   // No public "My Orders" link could be confirmed for Meesho: open Meesho, then guide.
-  if (platform === 'meesho') return { url: 'https://www.meesho.com/', steps: ['1 Scan', '2 Profile > My Orders', '3 Rate'] };
+  if (platform === 'meesho') return { url: 'https://www.meesho.com/', steps: ['1 Scan', '2 Profile > Orders', '3 Rate'] };   // 'Orders' not 'My Orders': keeps the taps on ONE line even on 9-per-page cards
   return { url: null, steps: null };
 }
 
@@ -130,7 +130,7 @@ export function cardShapes(label, box) {
 
 // The "1 Scan > 2 Tap your order > 3 Rate" taps: on one line, shrinking the text down to
 // MIN_SIZE if needed. Only if even that is too wide do they wrap, and then between steps,
-// never inside one (so "3" and "Rate" stay together).
+// never inside one (so "3" and "Rate" stay together), with the ">" kept at the end of the broken line.
 function layoutSteps(steps, maxSize, width) {
   if (!steps) return { lines: [], size: maxSize };
   const sep = ' > ';
@@ -138,11 +138,16 @@ function layoutSteps(steps, maxSize, width) {
     const one = steps.join(sep);
     if (textWidth(one, size, true) <= width) return { lines: [one], size };
   }
+  // Last resort (custom steps wider than any card): break between steps and keep the arrow at the end
+  // of the broken line, so a line never starts with a step that has lost its ">".
   const lines = [];
   for (const step of steps) {
     const joined = lines.length ? `${lines[lines.length - 1]}${sep}${step}` : step;
     if (lines.length && textWidth(joined, MIN_SIZE, true) <= width) lines[lines.length - 1] = joined;
-    else lines.push(step);
+    else {
+      if (lines.length) lines[lines.length - 1] += sep.trimEnd();
+      lines.push(step);
+    }
   }
   return { lines, size: MIN_SIZE };
 }

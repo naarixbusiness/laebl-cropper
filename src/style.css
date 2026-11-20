@@ -792,6 +792,10 @@ select:focus {
 .action-bar .btn.primary {
   padding: 10px 18px;
 }
+.action-bar .js-paste {
+  padding: 10px 12px;
+  gap: 6px;
+}
 .scope-note {
   margin: 0;
   font-size: 12.5px;
