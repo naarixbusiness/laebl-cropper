@@ -1,7 +1,10 @@
 // Draws review-card shapes (see review-card.js) onto a pdf-lib page or a canvas.
-import { rgb } from 'pdf-lib';
+import { LineCapStyle, rgb } from 'pdf-lib';
 
 const BLACK = rgb(0, 0, 0);
+const WHITE = rgb(1, 1, 1);
+// Shape fill: true = black, 'white' = white (paints over the lines behind it).
+const fillOf = (s) => (s.fill === 'white' ? WHITE : BLACK);
 
 // fonts: { regular, bold } embedded pdf-lib fonts (Helvetica).
 export function drawShapesPdf(page, shapes, fonts) {
@@ -20,8 +23,8 @@ export function drawShapesPdf(page, shapes, fonts) {
         x: s.x,
         y: s.y,
         scale: s.size / 100,
-        ...(s.fill ? { color: BLACK } : {}),
-        ...(s.stroke ? { borderColor: BLACK, borderWidth: s.stroke } : {}),
+        ...(s.fill ? { color: fillOf(s) } : {}),
+        ...(s.stroke ? { borderColor: BLACK, borderWidth: s.stroke, borderLineCap: LineCapStyle.Round } : {}),
       });
     } else if (s.type === 'text') {
       page.drawText(s.text, { x: s.x, y: s.y, size: s.size, font: s.bold ? fonts.bold : fonts.regular, color: BLACK });
@@ -47,9 +50,14 @@ export function drawShapesCanvas(ctx, shapes, k, pageHeight) {
       ctx.translate(s.x * k, (pageHeight - s.y) * k);
       ctx.scale((s.size / 100) * k, (s.size / 100) * k);
       const path = new Path2D(s.d);
-      if (s.fill) ctx.fill(path);
+      if (s.fill) {
+        ctx.fillStyle = s.fill === 'white' ? '#fff' : '#000';
+        ctx.fill(path);
+      }
       if (s.stroke) {
         ctx.lineWidth = s.stroke;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         ctx.stroke(path);
       }
       ctx.restore();

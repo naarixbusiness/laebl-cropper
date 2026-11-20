@@ -17,7 +17,7 @@ export async function canEmbedVector(bytes) {
 // labels: [{ key, platform, asin, fileId, pageIndex, pdfBox: { left, bottom, right, top }, rotation, vector }]
 // files: Map fileId -> Uint8Array (original PDF bytes)
 // renderPng(label): PNG bytes of the cropped label, upright — used when !label.vector.
-// reviewCard: print a review card (line, cartoon, QR) directly under each label.
+// reviewCard: print a review card (line, shop drawing, QR) directly under each label.
 export async function buildSheets(labels, files, perPage, renderPng, { cutLines: withCutLines = true, reviewCard = false } = {}) {
   const out = await PDFDocument.create();
   const sources = new Map();

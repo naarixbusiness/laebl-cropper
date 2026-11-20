@@ -1,5 +1,5 @@
-// Review card printed under each label: a filmy line asking for a review, a cartoon,
-// five stars and a QR code. cardShapes() returns plain drawing primitives so the PDF
+// Review card printed under each label: a filmy line asking for a review, a little shop
+// drawing, five stars and a QR code. cardShapes() returns plain drawing primitives so the PDF
 // export and the on-screen preview draw exactly the same card (see card-render.js).
 //
 // Shapes, in PDF points (origin bottom-left):
@@ -11,27 +11,27 @@
 
 import { Encodings, Font, FontNames } from '@pdf-lib/standard-fonts';
 import qrcode from 'qrcode-generator';
-import { POSES } from './cartoons.js';
+import { SHOP } from './shop-art.js';
 
 export const VARIANTS = [
-  { line: 'Parcel khula, dil khila? Toh ek accha review ya 5 star toh banta hai, boss!', pose: 'grin' },
-  { line: 'Hum dil se pack karte hain... aap dil se ek accha review ya 5 star de do!', pose: 'heart' },
-  { line: 'Kahani yahin khatam nahi hoti, dost... ek accha review ya 5 star se poori hogi!', pose: 'cool' },
-  { line: 'Product pasand aaya? Review karde mere bhai - ek accha sa ya 5 star wala!', pose: 'thumbs' },
-  { line: 'Seller ki dua lagegi! Bas ek accha review ya 5 star de dijiye.', pose: 'namaste' },
-  { line: 'Aaj mood hero wala hai? Toh ek accha review ya 5 star ho jaye!', pose: 'cool' },
-  { line: 'Na paisa chahiye, na gift... bas ek accha review ya 5 star, dost!', pose: 'wink' },
-  { line: 'Chhote seller ka bada sapna: aapka ek accha review ya 5 star!', pose: 'namaste' },
-  { line: 'Dosti ki hai toh nibhani padegi... ek accha review ya 5 star de do!', pose: 'thumbs' },
-  { line: 'Box khol ke smile aayi? Wahi smile review mein daal do - ek accha review ya 5 star!', pose: 'grin' },
-  { line: 'Mummy kehti hain acche log review dete hain. Ek accha review ya 5 star please!', pose: 'heart' },
-  { line: 'Delivery ho gayi, ab aapki baari: ek accha review ya 5 star, boss!', pose: 'wink' },
-  { line: 'Thoda pyaar, thoda dulaar... aur ek accha review ya 5 star!', pose: 'heart' },
-  { line: 'Hero woh jo review de! Ek accha review ya 5 star dekar hero ban jao.', pose: 'cool' },
-  { line: 'Hum toh bas aapke liye bane hain. Ek accha review ya 5 star de do na!', pose: 'namaste' },
-  { line: 'Mast product, mast customer, ab mast review: ek accha review ya 5 star!', pose: 'thumbs' },
-  { line: 'Rating de doge toh dil jeet loge. Ek accha review ya 5 star, bhai!', pose: 'wink' },
-  { line: 'Sab theek mila? Toh 2 second nikalo: ek accha review ya 5 star!', pose: 'grin' },
+  { line: 'Parcel khula, dil khila? Toh ek accha review ya 5 star toh banta hai, boss!' },
+  { line: 'Hum dil se pack karte hain... aap dil se ek accha review ya 5 star de do!' },
+  { line: 'Kahani yahin khatam nahi hoti, dost... ek accha review ya 5 star se poori hogi!' },
+  { line: 'Product pasand aaya? Review karde mere bhai - ek accha sa ya 5 star wala!' },
+  { line: 'Seller ki dua lagegi! Bas ek accha review ya 5 star de dijiye.' },
+  { line: 'Aaj mood hero wala hai? Toh ek accha review ya 5 star ho jaye!' },
+  { line: 'Na paisa chahiye, na gift... bas ek accha review ya 5 star, dost!' },
+  { line: 'Chhote seller ka bada sapna: aapka ek accha review ya 5 star!' },
+  { line: 'Dosti ki hai toh nibhani padegi... ek accha review ya 5 star de do!' },
+  { line: 'Box khol ke smile aayi? Wahi smile review mein daal do - ek accha review ya 5 star!' },
+  { line: 'Mummy kehti hain acche log review dete hain. Ek accha review ya 5 star please!' },
+  { line: 'Delivery ho gayi, ab aapki baari: ek accha review ya 5 star, boss!' },
+  { line: 'Thoda pyaar, thoda dulaar... aur ek accha review ya 5 star!' },
+  { line: 'Hero woh jo review de! Ek accha review ya 5 star dekar hero ban jao.' },
+  { line: 'Hum toh bas aapke liye bane hain. Ek accha review ya 5 star de do na!' },
+  { line: 'Mast product, mast customer, ab mast review: ek accha review ya 5 star!' },
+  { line: 'Rating de doge toh dil jeet loge. Ek accha review ya 5 star, bhai!' },
+  { line: 'Sab theek mila? Toh 2 second nikalo: ek accha review ya 5 star!' },
 ];
 
 // Random to the eye, but the same label always gets the same card, so the preview
@@ -86,14 +86,14 @@ export function cardShapes(label, box) {
   const side = box.height - 2 * pad;
   const top = box.y + box.height - pad;
   const shapes = [{ type: 'rect', x: box.x, y: box.y, width: box.width, height: box.height, stroke: 0.8 }];
-  const { line, pose } = variantFor(label.key ?? '');
+  const { line } = variantFor(label.key ?? '');
   const { url, steps } = reviewTarget(label);
 
   let left = box.x + pad;
   let right = box.x + box.width - pad;
-  // Drop the cartoon on cards too narrow to also fit readable text.
+  // Drop the shop drawing on cards too narrow to also fit readable text.
   if (box.width - (url ? side : 0) - side > 70) {
-    for (const part of POSES[pose]) shapes.push({ type: 'path', ...part, x: left, y: top, size: side });
+    for (const part of SHOP) shapes.push({ type: 'path', ...part, x: left, y: top, size: side });
     left += side + pad;
   }
   if (url) {

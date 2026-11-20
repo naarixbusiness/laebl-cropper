@@ -43,7 +43,7 @@ History is stored on the device only (each browser / installed app has its own).
 
 With *Review card under labels* on (Print settings, on by default), every label gets a small card directly under it, on the same sheet:
 
-- **The line:** one of 18 filmy-style Hinglish lines asking for a review, each with its own cartoon pose. The pick looks random but is fixed per label, so the preview shows exactly what prints.
+- **The line:** one of 18 filmy-style Hinglish lines asking for a review, next to a small shop drawing. The pick looks random but is fixed per label, so the preview shows exactly what prints.
 - **The QR:** what it opens depends on the platform:
   - **Amazon:** the product's *write a review* page, when the ASIN is on the invoice.
   - **Amazon without an ASIN, Flipkart, Meesho:** the app's orders (Meesho: the app), with the taps printed next to it.

@@ -70,3 +70,9 @@ it goes on the box with it. It must need **no work per order** and no per-produc
 - The cartoon design (simple vector character) and the final list of lines.
 - How the on-screen preview shows the card. The preview should show it so the seller
   sees what prints.
+
+## Update (after review): shop drawing instead of a cartoon
+The seller dropped the cartoon. Each card now shows one small **shop front** drawing
+(`src/shop-art.js`): an awning, a sign with three stars, a window with parcels, and a door.
+It's black line art with no filled areas, and the same drawing is on every card. The 18
+lines still rotate per label.

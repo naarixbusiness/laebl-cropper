@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { POSES } from '../src/cartoons.js';
 import { VARIANTS, cardShapes, reviewTarget, textWidth, variantFor } from '../src/review-card.js';
 
 describe('variants', () => {
-  it('has 18 ASCII lines asking for a review, each with a drawn pose', () => {
+  it('has 18 ASCII lines asking for a review', () => {
     expect(VARIANTS).toHaveLength(18);
     for (const v of VARIANTS) {
       expect(v.line).toMatch(/^[\x20-\x7E]+$/);
       expect(v.line).toMatch(/review/i);
-      expect(POSES[v.pose]).toBeDefined();
     }
-    expect(new Set(VARIANTS.map((v) => v.pose)).size).toBe(6);
+    expect(new Set(VARIANTS.map((v) => v.line)).size).toBe(18);
   });
 
   it('picks a stable but spread-out variant per label', () => {
@@ -87,12 +85,12 @@ describe('cardShapes', () => {
 });
 
 describe('readable cards on a 4-per-page sheet', () => {
-  it('keeps the cartoon and text of at least 8pt on every platform', () => {
+  it('keeps the shop drawing and text of at least 8pt on every platform', () => {
     const box = { x: 0, y: 0, width: 284, height: 73 };
     for (let i = 0; i < 60; i++) {
       for (const platform of ['flipkart', 'meesho', 'amazon']) {
         const shapes = cardShapes({ key: `k${i}`, platform, asin: null }, box);
-        expect(shapes.filter((s) => s.type === 'path').length).toBeGreaterThan(5); // cartoon + stars
+        expect(shapes.filter((s) => s.type === 'path').length).toBeGreaterThan(5); // shop drawing + stars
         const line = shapes.find((s) => s.type === 'text' && !s.bold);
         expect(line.size).toBeGreaterThanOrEqual(8);
       }

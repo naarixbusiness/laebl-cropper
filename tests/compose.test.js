@@ -66,6 +66,7 @@ describe('buildSheets with the review card', () => {
     expect(on).toContain(hex('review'));
     expect(on).toContain(hex('Tap your order'));
     expect(on.length).toBeGreaterThan(off.length + 2000);
+    expect(on).toMatch(/\b1 1 1 rg\b/); // shop parts painted white over the lines behind them
   });
 
   it('prints the card under rasterised labels too', async () => {
