@@ -39,4 +39,15 @@ Each label's order ID is read from the PDF (Meesho sub-order `…_1`, Flipkart `
 
 History is stored on the device only (each browser / installed app has its own).
 
+## Review card under each label
+
+With *Review card under labels* on (Print settings, on by default), every label gets a small card directly under it, on the same sheet:
+
+- **The line:** one of 18 filmy-style Hinglish lines asking for a review, each with its own cartoon pose. The pick looks random but is fixed per label, so the preview shows exactly what prints.
+- **The QR:** what it opens depends on the platform:
+  - **Amazon:** the product's *write a review* page, when the ASIN is on the invoice.
+  - **Amazon without an ASIN, Flipkart, Meesho:** the app's orders (Meesho: the app), with the taps printed next to it.
+  - **Unknown platforms:** no QR.
+- **Space:** the card takes about 18% of each slot, so labels print a little smaller. Switch it off to get the old layout back exactly.
+
 Keep real label PDFs in `samples/` — that folder is git-ignored.

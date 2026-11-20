@@ -31,6 +31,7 @@ const grid = $('#grid');
 const errors = $('#errors');
 const perPageSelect = $('#per-page');
 const cutLinesInput = $('#cut-lines');
+const reviewCardInput = $('#review-card');
 const includePrintedInput = $('#include-printed');
 const previewCanvas = $('#preview');
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -51,6 +52,7 @@ for (const n of SUPPORTED_PER_PAGE) {
 const saved = loadSettings();
 perPageSelect.value = String(saved.perPage ?? 4);
 cutLinesInput.checked = saved.cutLines ?? true;
+reviewCardInput.checked = saved.reviewCard ?? true;
 includePrintedInput.checked = saved.includePrinted ?? false;
 
 function loadSettings() {
@@ -63,7 +65,12 @@ function loadSettings() {
 function saveSettings() {
   localStorage.setItem(
     SETTINGS_KEY,
-    JSON.stringify({ perPage: perPage(), cutLines: cutLinesInput.checked, includePrinted: includePrintedInput.checked }),
+    JSON.stringify({
+      perPage: perPage(),
+      cutLines: cutLinesInput.checked,
+      reviewCard: reviewCardInput.checked,
+      includePrinted: includePrintedInput.checked,
+    }),
   );
 }
 const perPage = () => Number(perPageSelect.value);
@@ -74,6 +81,10 @@ perPageSelect.addEventListener('change', () => {
   updateSummary();
 });
 cutLinesInput.addEventListener('change', () => {
+  saveSettings();
+  updatePreview();
+});
+reviewCardInput.addEventListener('change', () => {
   saveSettings();
   updatePreview();
 });
@@ -581,7 +592,10 @@ function updateSummary() {
 function updatePreview() {
   const all = chunk(activeLabels(), perPage());
   sheetIndex = Math.min(sheetIndex, Math.max(0, all.length - 1));
-  drawSheetPreview(previewCanvas, all[sheetIndex] ?? [], perPage(), { cutLines: cutLinesInput.checked });
+  drawSheetPreview(previewCanvas, all[sheetIndex] ?? [], perPage(), {
+    cutLines: cutLinesInput.checked,
+    reviewCard: reviewCardInput.checked,
+  });
   $('#sheet-index').textContent = `${all.length ? sheetIndex + 1 : 0} / ${all.length}`;
   $('#prev-sheet').disabled = sheetIndex === 0;
   $('#next-sheet').disabled = sheetIndex >= all.length - 1;
@@ -623,7 +637,7 @@ async function exportPdf(mode) {
       new Map([...files].map(([id, f]) => [id, f.bytes])),
       perPage(),
       renderLabelPng,
-      { cutLines: cutLinesInput.checked },
+      { cutLines: cutLinesInput.checked, reviewCard: reviewCardInput.checked },
     );
     const platform = printFilter();
     const name = `labels-${platform ? `${platform}-` : ''}${new Date().toISOString().slice(0, 10)}.pdf`;

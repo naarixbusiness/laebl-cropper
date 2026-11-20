@@ -1,9 +1,11 @@
 // Live preview of one A4 sheet, drawn from the label thumbnails with the same
 // layout math the PDF export uses.
-import { A4, computeCutLines, computeSlots, placeInSlot } from './layout.js';
+import { drawShapesCanvas } from './card-render.js';
+import { A4, computeCutLines, computeSlots, placeInSlot, placeWithCard } from './layout.js';
+import { cardShapes } from './review-card.js';
 
-// labels: [{ thumb: canvas, crop: { w, h } }] for this sheet.
-export function drawSheetPreview(canvas, labels, perPage, { cutLines = true } = {}) {
+// labels: [{ thumb: canvas, crop: { w, h }, key, platform, asin }] for this sheet.
+export function drawSheetPreview(canvas, labels, perPage, { cutLines = true, reviewCard = false } = {}) {
   const ratio = window.devicePixelRatio || 1;
   const cssWidth = canvas.clientWidth || 300;
   canvas.width = Math.round(cssWidth * ratio);
@@ -36,7 +38,11 @@ export function drawSheetPreview(canvas, labels, perPage, { cutLines = true } = 
   }
 
   labels.forEach((label, i) => {
-    const p = placeInSlot(slots[i], label.crop.w, label.crop.h, 0);
+    const placed = reviewCard
+      ? placeWithCard(slots[i], label.crop.w, label.crop.h, 0)
+      : { label: placeInSlot(slots[i], label.crop.w, label.crop.h, 0), card: null };
+    const p = placed.label;
+    if (placed.card) drawShapesCanvas(ctx, cardShapes(label, placed.card), k, A4.height);
     ctx.save();
     // PDF space (y up, counter-clockwise rotation) -> canvas space (y down).
     ctx.translate(p.x * k, (A4.height - p.y) * k);

@@ -153,3 +153,12 @@ describe('placeWithCard', () => {
     expect(card.width).toBeGreaterThanOrEqual(Math.min(slot.width, 180) - 1e-6);
   });
 });
+
+describe('card width', () => {
+  it('spans the whole slot so the text has room', () => {
+    const slot = computeSlots(4)[0];
+    const { card } = placeWithCard(slot, 288, 432, 0);
+    expect(card.x).toBeCloseTo(slot.x);
+    expect(card.width).toBeCloseTo(slot.width);
+  });
+});

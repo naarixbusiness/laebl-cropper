@@ -1,5 +1,7 @@
-import { PDFDocument, degrees, rgb } from 'pdf-lib';
-import { A4, chunk, computeCutLines, computeSlots, placeInSlot } from './layout.js';
+import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { drawShapesPdf } from './card-render.js';
+import { A4, chunk, computeCutLines, computeSlots, placeInSlot, placeWithCard } from './layout.js';
+import { cardShapes } from './review-card.js';
 
 // Can pdf-lib copy pages out of this PDF? Encrypted PDFs (common for marketplace
 // labels, owner-password only) can't be decoded by pdf-lib; those get rasterised.
@@ -12,10 +14,11 @@ export async function canEmbedVector(bytes) {
   }
 }
 
-// labels: [{ fileId, pageIndex, pdfBox: { left, bottom, right, top }, rotation, vector }]
+// labels: [{ key, platform, asin, fileId, pageIndex, pdfBox: { left, bottom, right, top }, rotation, vector }]
 // files: Map fileId -> Uint8Array (original PDF bytes)
 // renderPng(label): PNG bytes of the cropped label, upright — used when !label.vector.
-export async function buildSheets(labels, files, perPage, renderPng, { cutLines: withCutLines = true } = {}) {
+// reviewCard: print a review card (line, cartoon, QR) directly under each label.
+export async function buildSheets(labels, files, perPage, renderPng, { cutLines: withCutLines = true, reviewCard = false } = {}) {
   const out = await PDFDocument.create();
   const sources = new Map();
   const sourceFor = async (fileId) => {
@@ -25,6 +28,12 @@ export async function buildSheets(labels, files, perPage, renderPng, { cutLines:
 
   const slots = computeSlots(perPage);
   const cutLines = withCutLines ? computeCutLines(perPage) : [];
+  const fonts = reviewCard
+    ? { regular: await out.embedFont(StandardFonts.Helvetica), bold: await out.embedFont(StandardFonts.HelveticaBold) }
+    : null;
+  // Where a label goes in its slot, plus its card when cards are on.
+  const place = (slot, w, h, rotation) =>
+    reviewCard ? placeWithCard(slot, w, h, rotation) : { label: placeInSlot(slot, w, h, rotation), card: null };
 
   for (const sheetLabels of chunk(labels, perPage)) {
     const sheet = out.addPage([A4.width, A4.height]);
@@ -42,12 +51,14 @@ export async function buildSheets(labels, files, perPage, renderPng, { cutLines:
       if (label.vector) {
         const src = await sourceFor(label.fileId);
         const embedded = await out.embedPage(src.getPage(label.pageIndex), box);
-        const p = placeInSlot(slots[i], box.right - box.left, box.top - box.bottom, label.rotation);
+        const { label: p, card } = place(slots[i], box.right - box.left, box.top - box.bottom, label.rotation);
         sheet.drawPage(embedded, { x: p.x, y: p.y, width: p.width, height: p.height, rotate: degrees(p.rotate) });
+        if (card) drawShapesPdf(sheet, cardShapes(label, card), fonts);
       } else {
         const image = await out.embedPng(await renderPng(label));
-        const p = placeInSlot(slots[i], image.width, image.height, 0);
+        const { label: p, card } = place(slots[i], image.width, image.height, 0);
         sheet.drawImage(image, { x: p.x, y: p.y, width: p.width, height: p.height, rotate: degrees(p.rotate) });
+        if (card) drawShapesPdf(sheet, cardShapes(label, card), fonts);
       }
     }
   }

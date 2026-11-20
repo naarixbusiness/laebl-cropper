@@ -85,3 +85,17 @@ describe('cardShapes', () => {
     expect(text({ key: 'a', platform: 'amazon', asin: 'B0HMJH48N9' }).replace(/\s+/g, ' ')).toContain(variantFor('a').line.split(' ')[0]);
   });
 });
+
+describe('readable cards on a 4-per-page sheet', () => {
+  it('keeps the cartoon and text of at least 8pt on every platform', () => {
+    const box = { x: 0, y: 0, width: 284, height: 73 };
+    for (let i = 0; i < 60; i++) {
+      for (const platform of ['flipkart', 'meesho', 'amazon']) {
+        const shapes = cardShapes({ key: `k${i}`, platform, asin: null }, box);
+        expect(shapes.filter((s) => s.type === 'path').length).toBeGreaterThan(5); // cartoon + stars
+        const line = shapes.find((s) => s.type === 'text' && !s.bold);
+        expect(line.size).toBeGreaterThanOrEqual(8);
+      }
+    }
+  });
+});

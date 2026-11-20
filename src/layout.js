@@ -107,7 +107,6 @@ export function chunk(items, size) {
 // ---------- review card under the label ----------
 
 export const CARD_GAP = 3;
-const CARD_MIN_WIDTH = 180;
 
 // Card strip height for a slot: 18% of it, kept readable on small slots and modest on big ones.
 export function cardHeight(slot) {
@@ -138,8 +137,6 @@ export function placeWithCard(slot, contentWidth, contentHeight, pageRotation = 
   const bottom = slot.y + (slot.height - (v.height + CARD_GAP + cardH)) / 2;
   label.y += bottom + cardH + CARD_GAP - v.y;
 
-  const width = Math.min(slot.width, Math.max(v.width, CARD_MIN_WIDTH));
-  const centre = v.x + v.width / 2;
-  const x = Math.min(slot.x + slot.width - width, Math.max(slot.x, centre - width / 2));
-  return { label, card: { x, y: bottom, width, height: cardH } };
+  // Full slot width: a card only as wide as a tall label leaves too little room for text.
+  return { label, card: { x: slot.x, y: bottom, width: slot.width, height: cardH } };
 }
