@@ -144,3 +144,33 @@ describe('platform from the file', () => {
     expect(detectLabels(page)[0].platform).toBe('flipkart');
   });
 });
+
+import { findAsin } from '../src/order-id.js';
+
+describe('findAsin', () => {
+  it('takes exactly one distinct ASIN', () => {
+    expect(findAsin('B0HMJH48N9 ( MOSQUITO-LAMP-01 )')).toBe('B0HMJH48N9');
+    expect(findAsin('B0HMJH48N9 x B0HMJH48N9')).toBe('B0HMJH48N9');
+    expect(findAsin('B0AAAAAAA1 B0BBBBBBB2')).toBeNull();
+    expect(findAsin('XB0HMJH48N9')).toBeNull();
+    expect(findAsin('')).toBeNull();
+  });
+
+  it('each Amazon label gets the ASIN of its own row; other platforms get none', () => {
+    const image = blankImage(595, 842);
+    ink(image, 20, 20, 200, 300);
+    ink(image, 20, 450, 200, 300);
+    const heading = 'Tax Invoice/Bill of Supply/Cash Memo';
+    const items = [
+      { str: heading, top: 7, left: 452 },
+      { str: 'B0AAAAAAA1 ( SKU-1 )', top: 200, left: 318 },
+      { str: heading, top: 428, left: 452 },
+      { str: 'B0BBBBBBB2 ( SKU-2 )', top: 640, left: 318 },
+    ];
+    const page = { width: 595, height: 842, text: 'amazon ' + items.map((i) => i.str).join(' '), items, image, scale: 1 };
+    expect(detectLabels(page).map((l) => l.asin)).toEqual(['B0AAAAAAA1', 'B0BBBBBBB2']);
+
+    const meesho = { ...page, text: 'Meesho B0AAAAAAA1', items: [{ str: 'B0AAAAAAA1', top: 100, left: 10 }] };
+    expect(detectLabels(meesho).every((l) => l.asin === null)).toBe(true);
+  });
+});

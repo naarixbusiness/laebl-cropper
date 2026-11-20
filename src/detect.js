@@ -2,7 +2,7 @@
 // (pdf.js viewport at scale 1), so it matches what the user sees on screen.
 
 import { readCode128 } from './barcode.js';
-import { awbId, findOrderId } from './order-id.js';
+import { awbId, findAsin, findOrderId } from './order-id.js';
 import { LABEL_HEIGHT_FRACTION } from './presets.js';
 
 // Checked in order. Meesho label PDFs often don't contain the word "Meesho",
@@ -174,13 +174,15 @@ export function detectLabels(page) {
     const y = Math.max(r.y, box.y / s - PADDING);
     const right = Math.min(r.x + r.w, (box.x + box.w) / s + PADDING);
     const lower = Math.min(r.y + r.h, (box.y + box.h) / s + PADDING);
-    const id = hasText ? findOrderId(platform, rowText(page.items, r)) : awbId(readCode128(subImage(page.image, box)));
-    labels.push({ platform, skip: false, crop: { x, y, w: right - x, h: lower - y }, ...NO_ID, ...id });
+    const text = hasText ? rowText(page.items, r) : '';
+    const id = hasText ? findOrderId(platform, text) : awbId(readCode128(subImage(page.image, box)));
+    const asin = platform === 'amazon' && hasText ? findAsin(text) : null;
+    labels.push({ platform, skip: false, crop: { x, y, w: right - x, h: lower - y }, ...NO_ID, ...id, asin });
   }
   return labels.length ? labels : [{ platform, skip: true, reason: 'blank', crop: fullPage(page), ...NO_ID }];
 }
 
-const NO_ID = { orderId: null, uid: null };
+const NO_ID = { orderId: null, uid: null, asin: null };
 
 // Smallest label side, in points (1 inch). Shipping labels are about 4 x 6 inches.
 const MIN_LABEL_SIDE = 72;

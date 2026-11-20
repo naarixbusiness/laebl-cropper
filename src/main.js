@@ -279,6 +279,7 @@ async function addFile(record, overrides, onPage) {
         thumb: cropCanvas(info.canvas, crop, PREVIEW_SCALE),
         orderId: result.orderId,
         uid: result.uid,
+        asin: result.asin, // Amazon product, for the review card QR
         duplicate: false, // set by markDuplicates()
         reprint: saved.reprint ?? false,
       };

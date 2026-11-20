@@ -42,3 +42,10 @@ export function awbId(codes) {
   if (valid.length !== 1) return null;
   return { orderId: `AWB ${valid[0]}`, uid: `awb:${valid[0]}` };
 }
+
+// Amazon product ID (ASIN) printed on the invoice, e.g. "B0HMJH48N9 ( SKU )".
+// Only exactly one distinct ASIN counts: a row with two products has no single review page.
+export function findAsin(text) {
+  const found = new Set(text.match(/(?<![A-Z0-9])B0[A-Z0-9]{8}(?![A-Z0-9])/g) ?? []);
+  return found.size === 1 ? [...found][0] : null;
+}
