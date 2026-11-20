@@ -104,9 +104,7 @@ export function cardShapes(label, box) {
   // Line text, as big as fits in at most 3 lines, with the stars (and steps) under it.
   const width = right - left;
   for (let size = MAX_SIZE; size >= MIN_SIZE; size -= 0.5) {
-    const stepSize = Math.max(MIN_SIZE, size * 0.8);
-    const stepsText = steps?.join('  >  ');
-    const stepLines = stepsText ? wrap(stepsText, stepSize, width, true) : [];
+    const { lines: stepLines, size: stepSize } = layoutSteps(steps, Math.max(MIN_SIZE, size * 0.8), width);
     const lines = wrap(line, size, width, false);
     const star = size * 0.9;
     const height = lines.length * size * 1.15 + star + 2 + stepLines.length * stepSize * 1.15;
@@ -128,6 +126,25 @@ export function cardShapes(label, box) {
     break;
   }
   return shapes;
+}
+
+// The "1 Scan > 2 Tap your order > 3 Rate" taps: on one line, shrinking the text down to
+// MIN_SIZE if needed. Only if even that is too wide do they wrap, and then between steps,
+// never inside one (so "3" and "Rate" stay together).
+function layoutSteps(steps, maxSize, width) {
+  if (!steps) return { lines: [], size: maxSize };
+  const sep = ' > ';
+  for (let size = maxSize; size >= MIN_SIZE; size -= 0.25) {
+    const one = steps.join(sep);
+    if (textWidth(one, size, true) <= width) return { lines: [one], size };
+  }
+  const lines = [];
+  for (const step of steps) {
+    const joined = lines.length ? `${lines[lines.length - 1]}${sep}${step}` : step;
+    if (lines.length && textWidth(joined, MIN_SIZE, true) <= width) lines[lines.length - 1] = joined;
+    else lines.push(step);
+  }
+  return { lines, size: MIN_SIZE };
 }
 
 // QR code as filled rects (one per run of dark modules in a row), with a quiet zone.

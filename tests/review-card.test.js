@@ -97,3 +97,27 @@ describe('readable cards on a 4-per-page sheet', () => {
     }
   });
 });
+
+describe('order steps', () => {
+  const stepLines = (platform, box, key) =>
+    cardShapes({ key, platform, asin: null }, box).filter((s) => s.type === 'text' && s.bold).map((s) => s.text);
+
+  it('fit on one line on a 4-per-page card', () => {
+    const box = { x: 0, y: 0, width: 284, height: 73 };
+    for (let i = 0; i < 40; i++) {
+      for (const platform of ['amazon', 'flipkart', 'meesho']) expect(stepLines(platform, box, `k${i}`)).toHaveLength(1);
+    }
+  });
+
+  it('never split a step across lines, even on the smallest card', () => {
+    const box = { x: 0, y: 0, width: 180, height: 44 };
+    for (let i = 0; i < 40; i++) {
+      for (const platform of ['flipkart', 'meesho']) {
+        const { steps } = reviewTarget({ platform });
+        const lines = stepLines(platform, box, `k${i}`);
+        expect(lines.join(' > ')).toBe(steps.join(' > '));
+        for (const l of lines) expect(l).toMatch(/^\d /); // every line starts at a step
+      }
+    }
+  });
+});
