@@ -122,3 +122,34 @@ describe('chunk', () => {
     expect(chunk([1, 2, 3, 4, 5, 6, 7, 8, 9], 4).map((c) => c.length)).toEqual([4, 4, 1]);
   });
 });
+
+import { CARD_GAP, cardHeight, placeWithCard, visualBox } from '../src/layout.js';
+
+describe('placeWithCard', () => {
+  const inside = (r, s) =>
+    r.x >= s.x - 1e-6 && r.y >= s.y - 1e-6 && r.x + r.width <= s.x + s.width + 1e-6 && r.y + r.height <= s.y + s.height + 1e-6;
+
+  it.each([0, 90])('puts the card right under the label (page rotation %i)', (rotation) => {
+    const slot = computeSlots(4)[0];
+    const { label, card } = placeWithCard(slot, 288, 432, rotation);
+    const v = visualBox(label);
+    expect(card.y + card.height).toBeCloseTo(v.y - CARD_GAP);
+    expect(card.x + card.width / 2).toBeCloseTo(v.x + v.width / 2);
+    expect(inside(card, slot)).toBe(true);
+    expect(inside(v, slot)).toBe(true);
+    expect(v.height).toBeLessThanOrEqual(slot.height - cardHeight(slot) - CARD_GAP + 1e-6);
+    expect(card.height).toBeCloseTo(cardHeight(slot));
+  });
+
+  it('card height is 18% of the slot, kept between 44 and 90pt', () => {
+    expect(cardHeight({ height: 400 })).toBeCloseTo(72);
+    expect(cardHeight({ height: 100 })).toBe(44);
+    expect(cardHeight({ height: 900 })).toBe(90);
+  });
+
+  it('a narrow label still gets a usable card width', () => {
+    const slot = computeSlots(9)[0];
+    const { card } = placeWithCard(slot, 50, 400, 0);
+    expect(card.width).toBeGreaterThanOrEqual(Math.min(slot.width, 180) - 1e-6);
+  });
+});

@@ -103,3 +103,43 @@ export function chunk(items, size) {
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
 }
+
+// ---------- review card under the label ----------
+
+export const CARD_GAP = 3;
+const CARD_MIN_WIDTH = 180;
+
+// Card strip height for a slot: 18% of it, kept readable on small slots and modest on big ones.
+export function cardHeight(slot) {
+  return Math.min(90, Math.max(44, slot.height * 0.18));
+}
+
+// The box a placeInSlot() result covers on the sheet, after its rotation.
+export function visualBox(p) {
+  const turned = p.rotate % 180 !== 0;
+  const width = turned ? p.height : p.width;
+  const height = turned ? p.width : p.height;
+  const [x, y] = {
+    0: [p.x, p.y],
+    90: [p.x - p.height, p.y],
+    180: [p.x - p.width, p.y - p.height],
+    270: [p.x, p.y - p.width],
+  }[p.rotate];
+  return { x, y, width, height };
+}
+
+// Label plus a review card directly under it, the pair centred in the slot.
+// Returns { label: <placeInSlot result>, card: { x, y, width, height } } (PDF points).
+export function placeWithCard(slot, contentWidth, contentHeight, pageRotation = 0) {
+  const cardH = cardHeight(slot);
+  const area = { ...slot, height: slot.height - cardH - CARD_GAP };
+  const label = placeInSlot(area, contentWidth, contentHeight, pageRotation);
+  const v = visualBox(label);
+  const bottom = slot.y + (slot.height - (v.height + CARD_GAP + cardH)) / 2;
+  label.y += bottom + cardH + CARD_GAP - v.y;
+
+  const width = Math.min(slot.width, Math.max(v.width, CARD_MIN_WIDTH));
+  const centre = v.x + v.width / 2;
+  const x = Math.min(slot.x + slot.width - width, Math.max(slot.x, centre - width / 2));
+  return { label, card: { x, y: bottom, width, height: cardH } };
+}
