@@ -3,7 +3,7 @@ import { buildSheets, canEmbedVector } from './compose.js';
 import { editCrop } from './crop-editor.js';
 import { detectLabels, platformFromMetadata } from './detect.js';
 import { clearHistory, loadHistory, recordPrinted } from './history.js';
-import { SUPPORTED_PER_PAGE, chunk, gridFor } from './layout.js';
+import { MAX_PER_PAGE_WITH_CARD, SUPPORTED_PER_PAGE, chunk, gridFor } from './layout.js';
 import { closePdf, cropCanvas, isPasswordError, openPdf, readPage, renderPage, viewCropToPdfBox } from './pdf-read.js';
 import { asPdfBytes, fileKind } from './image-input.js';
 import { contentName, filesFromText } from './paste.js';
@@ -53,7 +53,19 @@ for (const n of SUPPORTED_PER_PAGE) {
 const saved = loadSettings();
 perPageSelect.value = String(saved.perPage ?? 4);
 cutLinesInput.checked = saved.cutLines ?? true;
-reviewCardInput.checked = saved.reviewCard ?? true;
+// What the user chose for the review card. The switch itself shows it OFF (and locked) above
+// MAX_PER_PAGE_WITH_CARD labels per sheet, and goes back to this choice when fewer are picked.
+let reviewCardWanted = saved.reviewCard ?? true;
+const reviewCardHint = $('#review-card-hint');
+function syncReviewCard() {
+  const allowed = perPage() <= MAX_PER_PAGE_WITH_CARD;
+  reviewCardInput.disabled = !allowed;
+  reviewCardInput.checked = allowed && reviewCardWanted;
+  reviewCardInput.closest('.switch-row').classList.toggle('disabled', !allowed);
+  reviewCardHint.textContent = allowed
+    ? 'Funny line + QR for reviews'
+    : `Only up to ${MAX_PER_PAGE_WITH_CARD} labels per sheet — labels would be too small`;
+}
 includePrintedInput.checked = saved.includePrinted ?? false;
 
 function loadSettings() {
@@ -69,14 +81,17 @@ function saveSettings() {
     JSON.stringify({
       perPage: perPage(),
       cutLines: cutLinesInput.checked,
-      reviewCard: reviewCardInput.checked,
+      reviewCard: reviewCardWanted,
       includePrinted: includePrintedInput.checked,
     }),
   );
 }
 const perPage = () => Number(perPageSelect.value);
 
+syncReviewCard();
+
 perPageSelect.addEventListener('change', () => {
+  syncReviewCard();
   saveSettings();
   sheetIndex = 0;
   updateSummary();
@@ -86,6 +101,7 @@ cutLinesInput.addEventListener('change', () => {
   updatePreview();
 });
 reviewCardInput.addEventListener('change', () => {
+  reviewCardWanted = reviewCardInput.checked;
   saveSettings();
   updatePreview();
 });

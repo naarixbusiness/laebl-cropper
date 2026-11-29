@@ -1153,3 +1153,12 @@ select:focus {
     padding: 6px;
   }
 }
+
+/* Review card switch locked (too many labels per sheet) */
+.switch-row.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.switch:disabled {
+  cursor: not-allowed;
+}
