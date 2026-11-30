@@ -4,8 +4,9 @@ import { drawShapesCanvas } from './card-render.js';
 import { A4, computeCutLines, computeSlots, placeInSlot, placeWithCard } from './layout.js';
 import { cardShapes } from './review-card.js';
 
-// labels: [{ thumb: canvas, crop: { w, h }, key, platform, asin }] for this sheet.
-export function drawSheetPreview(canvas, labels, perPage, { cutLines = true, reviewCard = false } = {}) {
+// labels: [{ crop: { w, h }, key, platform, asin }] for this sheet.
+// images: the loaded thumbnail of each label (an <img>), or null to leave that slot blank.
+export function drawSheetPreview(canvas, labels, images, perPage, { cutLines = true, reviewCard = false } = {}) {
   const ratio = window.devicePixelRatio || 1;
   const cssWidth = canvas.clientWidth || 300;
   canvas.width = Math.round(cssWidth * ratio);
@@ -43,11 +44,12 @@ export function drawSheetPreview(canvas, labels, perPage, { cutLines = true, rev
       : { label: placeInSlot(slots[i], label.crop.w, label.crop.h, 0), card: null };
     const p = placed.label;
     if (placed.card) drawShapesCanvas(ctx, cardShapes(label, placed.card), k, A4.height);
+    if (!images[i]) return;
     ctx.save();
     // PDF space (y up, counter-clockwise rotation) -> canvas space (y down).
     ctx.translate(p.x * k, (A4.height - p.y) * k);
     ctx.rotate((-p.rotate * Math.PI) / 180);
-    ctx.drawImage(label.thumb, 0, -p.height * k, p.width * k, p.height * k);
+    ctx.drawImage(images[i], 0, -p.height * k, p.width * k, p.height * k);
     ctx.restore();
   });
 }

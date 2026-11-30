@@ -37,11 +37,14 @@
 
       <!-- Mobile: action bar pinned under the header -->
       <div class="action-bar">
-        <div class="ab-summary">
-          <b class="js-labels">0</b> <span class="js-labels-word">labels</span> · <b class="js-sheets">0</b>
-          <span class="js-sheets-word">sheets</span>
-          <small class="js-scope"></small>
-        </div>
+        <button id="ab-see-sheets" class="ab-summary" aria-label="See the A4 sheets">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+          <span class="ab-text">
+            <b class="js-labels">0</b> <span class="js-labels-word">labels</span> · <b class="js-sheets">0</b>
+            <span class="js-sheets-word">sheets</span>
+            <small class="js-scope"></small>
+          </span>
+        </button>
         <button class="btn icon-only js-share" aria-label="Share PDF" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>
         </button>
@@ -125,6 +128,19 @@
           <p class="scope-note js-scope"></p>
         </div>
 
+        <section id="preview-section" class="card-section">
+          <div class="preview-head">
+            <h2>Preview</h2>
+            <div class="pager">
+              <button id="prev-sheet" class="icon-btn" aria-label="Previous sheet">‹</button>
+              <span id="sheet-index">1 / 1</span>
+              <button id="next-sheet" class="icon-btn" aria-label="Next sheet">›</button>
+            </div>
+          </div>
+          <canvas id="preview" class="preview" title="Tap to see it full size"></canvas>
+          <button id="full-view" class="btn ghost block full-view-btn">⤢ Full view — see the whole sheet</button>
+        </section>
+
         <section id="settings" class="card-section">
           <h2>Print settings</h2>
           <label class="field">
@@ -147,19 +163,6 @@
             <span id="history-count">0 orders saved as printed</span>
             <button id="clear-history" class="btn ghost small danger-text">Clear history</button>
           </div>
-        </section>
-
-        <section id="preview-section" class="card-section">
-          <div class="preview-head">
-            <h2>Preview</h2>
-            <div class="pager">
-              <button id="prev-sheet" class="icon-btn" aria-label="Previous sheet">‹</button>
-              <span id="sheet-index">1 / 1</span>
-              <button id="next-sheet" class="icon-btn" aria-label="Next sheet">›</button>
-            </div>
-          </div>
-          <canvas id="preview" class="preview" title="Tap to see it full size"></canvas>
-          <button id="full-view" class="btn ghost block full-view-btn">⤢ Full view — see the whole sheet</button>
         </section>
 
         <button id="clear" class="btn ghost block danger-text">Clear everything</button>

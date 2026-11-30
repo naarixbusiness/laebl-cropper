@@ -66,7 +66,25 @@ export function viewCropToPdfBox(page, crop) {
   };
 }
 
-// Copy the cropped part of a rendered page into a small canvas for the preview grid.
+// Frees a canvas's pixels right away. Safari keeps them, and counts them against its small
+// canvas memory limit, until garbage collection runs, which can be too late.
+export function releaseCanvas(canvas) {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+// The cropped part of a rendered page as a JPEG blob URL, for the label grid and the sheet
+// preview. An image, not a canvas: with hundreds of labels, canvases use so much memory
+// that phones crash while scrolling, but the browser can drop images that are off screen.
+export async function cropThumb(source, crop, scale) {
+  const canvas = cropCanvas(source, crop, scale);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+  releaseCanvas(canvas);
+  if (!blob) throw new Error('could not make the label preview');
+  return URL.createObjectURL(blob);
+}
+
+// Copy the cropped part of a rendered page into a new canvas.
 export function cropCanvas(source, crop, scale) {
   const out = document.createElement('canvas');
   out.width = Math.max(1, Math.round(crop.w * scale));

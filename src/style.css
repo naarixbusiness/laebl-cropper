@@ -135,17 +135,19 @@ svg {
 .errors {
   order: 4;
 }
-#settings {
+/* The sheet preview comes before the label grid: with hundreds of labels it would be
+   a long scroll away. */
+#preview-section {
   order: 5;
 }
-.toolbar {
+#settings {
   order: 6;
+}
+.toolbar {
+  order: 7;
 }
 .grid,
 .empty-filter {
-  order: 7;
-}
-#preview-section {
   order: 8;
 }
 #clear {
@@ -506,8 +508,11 @@ svg {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
+  /* Off-screen cards are skipped when drawing: keeps scrolling smooth with hundreds of labels. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 250px;
 }
-.label-card.skipped .thumb canvas {
+.label-card.skipped .thumb img {
   opacity: 0.35;
   filter: grayscale(1);
 }
@@ -523,7 +528,7 @@ svg {
     #fafbfc;
   border-bottom: 1px solid var(--border);
 }
-.thumb canvas {
+.thumb img {
   max-width: 100%;
   max-height: 100%;
   background: #fff;
@@ -772,11 +777,33 @@ select:focus {
   box-shadow: 0 4px 16px rgb(16 24 40 / 0.06);
 }
 .ab-summary {
+  /* A button: tapping the counts opens the full view of the sheets. */
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: 13.5px;
   color: var(--muted);
   line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.ab-summary > svg {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 8px;
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.ab-text {
+  min-width: 0;
 }
 .ab-summary b {
   color: var(--text);
@@ -994,6 +1021,14 @@ select:focus {
     gap: 12px;
     position: sticky;
     top: 92px;
+    /* Always fits the screen (scrolls on its own if it must), so the preview never
+       waits at the bottom of a long label list. */
+    max-height: calc(100vh - 108px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: 4px; /* room for the cards' shadows */
+    margin: -4px;
   }
   .desktop-only {
     display: revert !important;
@@ -1025,6 +1060,8 @@ select:focus {
   }
   .preview {
     max-width: none;
+    /* As big as the panel allows while the whole sheet stays on screen, never tiny. */
+    width: min(100%, max(220px, calc((100vh - 480px) * 0.707)));
   }
   .stats {
     grid-template-columns: repeat(3, 1fr);

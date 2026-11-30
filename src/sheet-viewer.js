@@ -1,6 +1,6 @@
 // Full-screen view of the real print PDF, sheet by sheet, so it can be checked on a
 // phone without downloading it. Zoom with − / + (or double-tap); nothing is marked printed.
-import { closePdf, openPdf, renderPage } from './pdf-read.js';
+import { closePdf, openPdf, releaseCanvas, renderPage } from './pdf-read.js';
 
 const RENDER_SCALE = 3; // A4 at ~216 dpi: sharp at 3x zoom on a phone
 const ZOOMS = [1, 1.5, 2, 3];
@@ -55,7 +55,9 @@ export async function showSheetViewer(bytes, start = 0) {
       const canvas = await renderPage(await doc.getPage(i + 1), RENDER_SCALE);
       if (index !== i) return;
       canvas.className = 'viewer-sheet';
+      const old = holder.querySelector('canvas');
       holder.replaceChildren(canvas);
+      if (old) releaseCanvas(old); // each sheet is a ~18 MB canvas
       scroll.scrollTo(0, 0);
     });
   };
@@ -76,7 +78,10 @@ export async function showSheetViewer(bytes, start = 0) {
     viewer.remove();
     window.removeEventListener('resize', update);
     document.removeEventListener('keydown', onKey);
-    rendering.finally(() => closePdf(doc));
+    rendering.finally(() => {
+      for (const c of holder.querySelectorAll('canvas')) releaseCanvas(c);
+      closePdf(doc);
+    });
   };
   const onKey = (e) => {
     if (e.key === 'Escape') close();

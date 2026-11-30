@@ -4,7 +4,17 @@ import { editCrop } from './crop-editor.js';
 import { detectLabels, platformFromMetadata } from './detect.js';
 import { clearHistory, loadHistory, recordPrinted } from './history.js';
 import { MAX_PER_PAGE_WITH_CARD, SUPPORTED_PER_PAGE, chunk, gridFor } from './layout.js';
-import { closePdf, cropCanvas, isPasswordError, openPdf, readPage, renderPage, viewCropToPdfBox } from './pdf-read.js';
+import {
+  closePdf,
+  cropCanvas,
+  cropThumb,
+  isPasswordError,
+  openPdf,
+  readPage,
+  releaseCanvas,
+  renderPage,
+  viewCropToPdfBox,
+} from './pdf-read.js';
 import { asPdfBytes, fileKind } from './image-input.js';
 import { contentName, filesFromText } from './paste.js';
 import { drawSheetPreview } from './preview.js';
@@ -17,7 +27,7 @@ const PLATFORMS = ['amazon', 'meesho', 'flipkart', 'unknown'];
 const SETTINGS_KEY = 'label-cropper-settings';
 
 const files = new Map(); // fileKey -> { name, bytes, doc, vector }
-// { key, fileId, pageIndex, index, perPage, platform, crop, skip, reason, thumb,
+// { key, fileId, pageIndex, index, perPage, platform, crop, skip, reason, thumb (blob URL),
 //   orderId, uid, duplicate, reprint }
 let labels = [];
 const printHistory = new Map(); // uid -> print record (see history.js)
@@ -253,6 +263,7 @@ async function processRecords(records, overrides) {
   busy = true;
   updateSummary();
   const added = [];
+  let shownAt = 0;
   for (const [i, record] of records.entries()) {
     try {
       added.push(
@@ -265,11 +276,17 @@ async function processRecords(records, overrides) {
       showError(`${record.name}: ${msg}`);
       files.delete(record.key);
       // Drop labels from pages read before the error, or they'd point at a missing file.
+      for (const l of labels) if (l.fileId === record.key) URL.revokeObjectURL(l.thumb);
       labels = labels.filter((l) => l.fileId !== record.key);
       await store.deleteFile(record.key);
     }
-    render();
+    // Rebuilding the whole grid after every file gets slow with hundreds of one-page PDFs.
+    if (Date.now() - shownAt > 600) {
+      render();
+      shownAt = Date.now();
+    }
   }
+  render();
   $('#progress').hidden = true;
   busy = false;
   updateSummary();
@@ -307,7 +324,7 @@ async function addFile(record, overrides, onPage) {
         cropEdited: !!saved.crop,
         skip: saved.skip ?? result.skip,
         reason: saved.skip === undefined ? result.reason : undefined,
-        thumb: cropCanvas(info.canvas, crop, PREVIEW_SCALE),
+        thumb: await cropThumb(info.canvas, crop, PREVIEW_SCALE),
         orderId: result.orderId,
         uid: result.uid,
         asin: result.asin, // Amazon product, for the review card QR
@@ -317,6 +334,7 @@ async function addFile(record, overrides, onPage) {
       labels.push(label);
       added.push(label);
     }
+    releaseCanvas(info.canvas);
     page.cleanup();
   }
   return added;
@@ -464,6 +482,7 @@ function renderCard(label) {
   const switchTitle = label.duplicate ? 'Duplicate — the first copy is printed instead' : 'Include in print';
   card.innerHTML = `
     <div class="thumb">
+      <img src="${label.thumb}" alt="" loading="lazy" decoding="async" />
       ${platformBadge(label)}
       <span class="tags">${tags.map(([cls, text]) => `<span class="tag ${cls}">${escapeHtml(text)}</span>`).join('')}</span>
       <button class="btn small edit-btn">✎ Crop</button>
@@ -476,7 +495,6 @@ function renderCard(label) {
       <input type="checkbox" class="switch" title="${switchTitle}" aria-label="${switchTitle}"
         ${included ? 'checked' : ''} ${label.duplicate ? 'disabled' : ''} />
     </div>`;
-  card.querySelector('.thumb').prepend(label.thumb);
   card.querySelector('.switch').addEventListener('change', (e) => {
     const on = e.target.checked;
     label.skip = !on;
@@ -527,6 +545,7 @@ $('#clear').addEventListener('click', async () => {
   if (!confirm('Remove all labels?')) return;
   await Promise.all([...files.values()].map((f) => closePdf(f.doc)));
   files.clear();
+  for (const l of labels) URL.revokeObjectURL(l.thumb);
   labels = [];
   errors.innerHTML = '';
   filter = 'all';
@@ -556,7 +575,10 @@ async function onEdit(label) {
     target.cropEdited = true;
     target.skip = false;
     target.reason = undefined;
-    target.thumb = cropCanvas(await renderPage(page, PREVIEW_SCALE), target.crop, PREVIEW_SCALE);
+    const canvas = await renderPage(page, PREVIEW_SCALE);
+    URL.revokeObjectURL(target.thumb);
+    target.thumb = await cropThumb(canvas, target.crop, PREVIEW_SCALE);
+    releaseCanvas(canvas);
     persistLabel(target);
   }
   render();
@@ -609,17 +631,32 @@ function updateSummary() {
   updatePreview();
 }
 
-function updatePreview() {
+let previewRun = 0;
+async function updatePreview() {
+  const run = ++previewRun;
   const all = chunk(activeLabels(), perPage());
   sheetIndex = Math.min(sheetIndex, Math.max(0, all.length - 1));
-  drawSheetPreview(previewCanvas, all[sheetIndex] ?? [], perPage(), {
-    cutLines: cutLinesInput.checked,
-    reviewCard: reviewCardInput.checked,
-  });
+  const sheet = all[sheetIndex] ?? [];
   $('#sheet-index').textContent = `${all.length ? sheetIndex + 1 : 0} / ${all.length}`;
   $('#prev-sheet').disabled = sheetIndex === 0;
   $('#next-sheet').disabled = sheetIndex >= all.length - 1;
   $('#full-view').disabled = !all.length;
+  const images = await Promise.all(sheet.map((l) => loadImage(l.thumb)));
+  if (run !== previewRun) return; // settings or sheet changed meanwhile; a newer preview is coming
+  drawSheetPreview(previewCanvas, sheet, images, perPage(), {
+    cutLines: cutLinesInput.checked,
+    reviewCard: reviewCardInput.checked,
+  });
+}
+
+// A label thumbnail ready to draw, or null if it could not be loaded.
+function loadImage(url) {
+  const img = new Image();
+  img.src = url;
+  return img.decode().then(
+    () => img,
+    () => null,
+  );
 }
 
 $('#prev-sheet').addEventListener('click', () => {
@@ -706,6 +743,7 @@ async function openFullView() {
 }
 $('#full-view').addEventListener('click', openFullView);
 previewCanvas.addEventListener('click', openFullView);
+$('#ab-see-sheets').addEventListener('click', openFullView);
 
 // Remembers what went into the PDF; reprint requests are done once it's printed.
 async function markPrinted(chosen) {
@@ -738,8 +776,11 @@ $('#clear-history').addEventListener('click', async () => {
 // High-resolution image of one label, for PDFs pdf-lib can't copy from.
 async function renderLabelPng(label) {
   const page = await files.get(label.fileId).doc.getPage(label.pageIndex + 1);
-  const canvas = cropCanvas(await renderPage(page, PRINT_SCALE), label.crop, PRINT_SCALE);
+  const full = await renderPage(page, PRINT_SCALE);
+  const canvas = cropCanvas(full, label.crop, PRINT_SCALE);
+  releaseCanvas(full);
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  releaseCanvas(canvas);
   return new Uint8Array(await blob.arrayBuffer());
 }
 

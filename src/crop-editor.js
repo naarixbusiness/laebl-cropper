@@ -1,4 +1,4 @@
-import { renderPage } from './pdf-read.js';
+import { releaseCanvas, renderPage } from './pdf-read.js';
 
 // Opens a modal showing the full page; the user drags a rectangle around the label.
 // Resolves to { crop, applyToPlatform } (crop in view-space points) or null on cancel.
@@ -72,6 +72,7 @@ export async function editCrop(page, crop, platform) {
   return new Promise((resolve) => {
     const close = (result) => {
       modal.remove();
+      releaseCanvas(canvas);
       resolve(result);
     };
     modal.querySelector('.cancel').onclick = () => close(null);

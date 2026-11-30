@@ -54,7 +54,7 @@ describe('computeSlots', () => {
 
   it('rejects unsupported counts', () => {
     expect(() => computeSlots(0)).toThrow();
-    expect(() => computeSlots(10)).toThrow();
+    expect(() => computeSlots(17)).toThrow();
   });
 });
 
