@@ -4,7 +4,7 @@ export const A4 = { width: 595.28, height: 841.89 };
 export const PAGE_MARGIN = 10;
 export const SLOT_GAP = 6;
 
-// Labels per sheet -> grid. 5, 7, 10 and 11 use the next full grid with the last cells left empty,
+// Labels per sheet -> grid. 5, 7, 10, 11 and 13-15 use the next full grid with the last cells left empty,
 // so labels stay as big as possible instead of being squeezed into thin strips.
 const GRIDS = {
   1: { cols: 1, rows: 1 },
@@ -19,6 +19,10 @@ const GRIDS = {
   10: { cols: 3, rows: 4 },
   11: { cols: 3, rows: 4 },
   12: { cols: 3, rows: 4 },
+  13: { cols: 4, rows: 4 },
+  14: { cols: 4, rows: 4 },
+  15: { cols: 4, rows: 4 },
+  16: { cols: 4, rows: 4 },
 };
 
 // Past this many labels the slots are too small for a readable review card under each label.

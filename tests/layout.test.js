@@ -15,6 +15,10 @@ describe('computeSlots', () => {
     [10, 3, 4],
     [11, 3, 4],
     [12, 3, 4],
+    [13, 4, 4],
+    [14, 4, 4],
+    [15, 4, 4],
+    [16, 4, 4],
   ])('%i per page -> %i cols x %i rows inside the margins', (n, cols, rows) => {
     const slots = computeSlots(n);
     expect(slots).toHaveLength(n);
