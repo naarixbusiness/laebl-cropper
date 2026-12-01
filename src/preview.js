@@ -1,7 +1,7 @@
 // Live preview of one A4 sheet, drawn from the label thumbnails with the same
 // layout math the PDF export uses.
 import { drawShapesCanvas } from './card-render.js';
-import { A4, computeCutLines, computeSlots, placeInSlot, placeWithCard } from './layout.js';
+import { A4, computeCutLines, computeSlots, fillsBox, placeInSlot, placeWithCard } from './layout.js';
 import { cardShapes } from './review-card.js';
 
 // labels: [{ crop: { w, h }, key, platform, asin }] for this sheet.
@@ -41,7 +41,7 @@ export function drawSheetPreview(canvas, labels, images, perPage, { cutLines = t
   labels.forEach((label, i) => {
     const placed = reviewCard
       ? placeWithCard(slots[i], label.crop.w, label.crop.h, 0)
-      : { label: placeInSlot(slots[i], label.crop.w, label.crop.h, 0), card: null };
+      : { label: placeInSlot(slots[i], label.crop.w, label.crop.h, 0, { fill: fillsBox(perPage) }), card: null };
     const p = placed.label;
     if (placed.card) drawShapesCanvas(ctx, cardShapes(label, placed.card), k, A4.height);
     if (!images[i]) return;

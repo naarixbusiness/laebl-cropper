@@ -124,6 +124,32 @@ describe('placeInSlot', () => {
   });
 });
 
+describe('placeInSlot fill (cut to cut)', () => {
+  const slot = computeSlots(16)[0];
+
+  it.each([
+    ['Meesho landscape label, turned', 575, 336, 0],
+    ['Amazon portrait label, upright', 263, 389, 0],
+    ['label on a sideways source page', 336, 575, 90],
+  ])('%s covers the whole slot', (_, w, h, rot) => {
+    const p = placeInSlot(slot, w, h, rot, { fill: true });
+    const b = drawnBounds(p);
+    expect(b.minX).toBeCloseTo(slot.x);
+    expect(b.minY).toBeCloseTo(slot.y);
+    expect(b.maxX).toBeCloseTo(slot.x + slot.width);
+    expect(b.maxY).toBeCloseTo(slot.y + slot.height);
+  });
+
+  it('keeps the same turn as the normal fit', () => {
+    expect(placeInSlot(slot, 575, 336, 0, { fill: true }).rotate).toBe(placeInSlot(slot, 575, 336, 0).rotate);
+  });
+
+  it('is used from 13 labels per sheet (4x4) only', async () => {
+    const { fillsBox } = await import('../src/layout.js');
+    expect([9, 12, 13, 16].map(fillsBox)).toEqual([false, false, true, true]);
+  });
+});
+
 describe('chunk', () => {
   it('splits 9 labels into sheets of 4', () => {
     expect(chunk([1, 2, 3, 4, 5, 6, 7, 8, 9], 4).map((c) => c.length)).toEqual([4, 4, 1]);

@@ -28,6 +28,11 @@ const GRIDS = {
 // Past this many labels the slots are too small for a readable review card under each label.
 export const MAX_PER_PAGE_WITH_CARD = 9;
 
+// From this many labels per sheet (the 4x4 grid) each label is stretched to cover its whole
+// box, cut to cut, instead of keeping its exact shape with blank space beside it.
+export const FILL_FROM_PER_PAGE = 13;
+export const fillsBox = (perPage) => perPage >= FILL_FROM_PER_PAGE;
+
 export const SUPPORTED_PER_PAGE = Object.keys(GRIDS).map(Number);
 
 export function gridFor(perPage) {
@@ -78,7 +83,8 @@ export function computeCutLines(perPage, page = A4) {
 // noticeably bigger in the slot.
 // Returns args for pdf-lib drawPage: { x, y, width, height, rotate } where rotate is
 // counter-clockwise degrees around (x, y).
-export function placeInSlot(slot, contentWidth, contentHeight, pageRotation = 0) {
+// fill: stretch the label to cover the whole slot (it is still turned 90° when that fits it better).
+export function placeInSlot(slot, contentWidth, contentHeight, pageRotation = 0, { fill = false } = {}) {
   const sideways = ((pageRotation % 180) + 180) % 180 === 90;
   const shownW = sideways ? contentHeight : contentWidth;
   const shownH = sideways ? contentWidth : contentHeight;
@@ -89,8 +95,9 @@ export function placeInSlot(slot, contentWidth, contentHeight, pageRotation = 0)
   const scale = turn ? scaleTurned : scaleUpright;
 
   const rotate = (((turn - pageRotation) % 360) + 360) % 360;
-  const width = contentWidth * scale;
-  const height = contentHeight * scale;
+  const along = rotate % 180 === 0;
+  const width = fill ? (along ? slot.width : slot.height) : contentWidth * scale;
+  const height = fill ? (along ? slot.height : slot.width) : contentHeight * scale;
   const boxW = rotate % 180 === 0 ? width : height;
   const boxH = rotate % 180 === 0 ? height : width;
   const bx = slot.x + (slot.width - boxW) / 2;

@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import { drawShapesPdf } from './card-render.js';
-import { A4, chunk, computeCutLines, computeSlots, placeInSlot, placeWithCard } from './layout.js';
+import { A4, chunk, computeCutLines, computeSlots, fillsBox, placeInSlot, placeWithCard } from './layout.js';
 import { cardShapes } from './review-card.js';
 
 // Can pdf-lib copy pages out of this PDF? Encrypted PDFs (common for marketplace
@@ -32,8 +32,9 @@ export async function buildSheets(labels, files, perPage, renderPng, { cutLines:
     ? { regular: await out.embedFont(StandardFonts.Helvetica), bold: await out.embedFont(StandardFonts.HelveticaBold) }
     : null;
   // Where a label goes in its slot, plus its card when cards are on.
+  const fill = fillsBox(perPage);
   const place = (slot, w, h, rotation) =>
-    reviewCard ? placeWithCard(slot, w, h, rotation) : { label: placeInSlot(slot, w, h, rotation), card: null };
+    reviewCard ? placeWithCard(slot, w, h, rotation) : { label: placeInSlot(slot, w, h, rotation, { fill }), card: null };
 
   for (const sheetLabels of chunk(labels, perPage)) {
     const sheet = out.addPage([A4.width, A4.height]);
