@@ -1,7 +1,7 @@
 // Service worker: receives PDFs shared from other apps (WhatsApp etc.) through the
 // Web Share Target in manifest.webmanifest, and caches the app for offline use.
 
-const CACHE = 'label-cropper-v1';
+const CACHE = 'label-cropper-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -32,7 +32,23 @@ self.addEventListener('fetch', (event) => {
   }
   if (request.method !== 'GET') return;
 
-  // Stale-while-revalidate: instant (and offline) loads, refreshed in the background.
+  // The page itself: network first, so a new deploy shows on the very next open;
+  // the saved copy is only for when there is no internet.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      caches.open(CACHE).then((cache) =>
+        fetch(request, { cache: 'no-store' })
+          .then((res) => {
+            if (res.ok) cache.put('./', res.clone());
+            return res;
+          })
+          .catch(async () => (await cache.match(request, { ignoreSearch: true })) || cache.match('./')),
+      ),
+    );
+    return;
+  }
+
+  // Everything else (hashed bundles, icons): stale-while-revalidate, instant and offline.
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
