@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import { drawShapesPdf } from './card-render.js';
-import { A4, chunk, computeCutLines, computeSlots, fillsBox, placeInSlot, placeWithCard } from './layout.js';
+import { A4, chunk, computeCutLines, computeSlots, fillsLabel, placeInSlot, placeWithCard } from './layout.js';
 import { cardShapes } from './review-card.js';
 
 // Can pdf-lib copy pages out of this PDF? Encrypted PDFs (common for marketplace
@@ -32,9 +32,10 @@ export async function buildSheets(labels, files, perPage, renderPng, { cutLines:
     ? { regular: await out.embedFont(StandardFonts.Helvetica), bold: await out.embedFont(StandardFonts.HelveticaBold) }
     : null;
   // Where a label goes in its slot, plus its card when cards are on.
-  const fill = fillsBox(perPage);
-  const place = (slot, w, h, rotation) =>
-    reviewCard ? placeWithCard(slot, w, h, rotation) : { label: placeInSlot(slot, w, h, rotation, { fill }), card: null };
+  const place = (slot, w, h, rotation, platform) =>
+    reviewCard
+      ? placeWithCard(slot, w, h, rotation)
+      : { label: placeInSlot(slot, w, h, rotation, { fill: fillsLabel(perPage, platform) }), card: null };
 
   for (const sheetLabels of chunk(labels, perPage)) {
     const sheet = out.addPage([A4.width, A4.height]);
@@ -52,12 +53,12 @@ export async function buildSheets(labels, files, perPage, renderPng, { cutLines:
       if (label.vector) {
         const src = await sourceFor(label.fileId);
         const embedded = await out.embedPage(src.getPage(label.pageIndex), box);
-        const { label: p, card } = place(slots[i], box.right - box.left, box.top - box.bottom, label.rotation);
+        const { label: p, card } = place(slots[i], box.right - box.left, box.top - box.bottom, label.rotation, label.platform);
         sheet.drawPage(embedded, { x: p.x, y: p.y, width: p.width, height: p.height, rotate: degrees(p.rotate) });
         if (card) drawShapesPdf(sheet, cardShapes(label, card), fonts);
       } else {
         const image = await out.embedPng(await renderPng(label));
-        const { label: p, card } = place(slots[i], image.width, image.height, 0);
+        const { label: p, card } = place(slots[i], image.width, image.height, 0, label.platform);
         sheet.drawImage(image, { x: p.x, y: p.y, width: p.width, height: p.height, rotate: degrees(p.rotate) });
         if (card) drawShapesPdf(sheet, cardShapes(label, card), fonts);
       }

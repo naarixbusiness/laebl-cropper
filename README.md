@@ -1,6 +1,6 @@
 # Label Cropper
 
-Turns Meesho / Flipkart / Amazon shipping-label PDFs into print-ready A4 sheets: crops just the label (invoices are dropped) and lays out 1–9 labels per page. Everything runs in the browser — no file is ever uploaded.
+Turns Meesho / Flipkart / Amazon shipping-label PDFs into print-ready A4 sheets: crops just the label (invoices are dropped) and lays out 1–16 labels per page. Everything runs in the browser — no file is ever uploaded.
 
 ```bash
 npm install
@@ -8,6 +8,17 @@ npm run dev       # local development
 npm test          # unit tests
 npm run build     # builds dist/ — this is what gets hosted
 ```
+
+## The two daily print formats (exact, 7 Dec 2026)
+
+These two settings are laid out exactly like the shop's `labels/tools/mixed_sheet.py` sheets (same cell size, gaps and edges, checked against real PDFs):
+
+| Labels per page | For | Grid | Cell | Edge | Gap | Label |
+|---|---|---|---|---|---|---|
+| **12** | Meesho | 4 across × 3 down | 51.1 × 96.4 mm | 1.8 mm | 0.7 mm across, 2.1 mm down | turned 90° and stretched to fill the cell (no blank top / bottom); dotted cut lines only in the 2.1 mm gaps |
+| **9** | Amazon (big labels) | 3 × 3 | 67.6 × 96.7 mm | 1.8 mm | 1.8 mm both ways | fitted in the cell without stretching (65 × 97 mm for a 4×6 label); dotted cut lines in both gaps |
+
+On a 12-per-page sheet only Meesho labels are stretched; Amazon / Flipkart labels on the same sheet keep their shape. The review card is not available at 9 and 12 (the label fills the whole cell); it works up to 8 per page. Test-scan one printed AWB barcode of a stretched Meesho sheet before real use.
 
 ## Using it on a phone (with WhatsApp sharing)
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { A4, PAGE_MARGIN, chunk, computeCutLines, computeSlots, placeInSlot } from '../src/layout.js';
+import { A4, PAGE_MARGIN, chunk, computeCutLines, computeSlots, fillsLabel, formatFor, placeInSlot } from '../src/layout.js';
 
 describe('computeSlots', () => {
   it.each([
@@ -14,21 +14,22 @@ describe('computeSlots', () => {
     [9, 3, 3],
     [10, 3, 4],
     [11, 3, 4],
-    [12, 3, 4],
+    [12, 4, 3],
     [13, 4, 4],
     [14, 4, 4],
     [15, 4, 4],
     [16, 4, 4],
   ])('%i per page -> %i cols x %i rows inside the margins', (n, cols, rows) => {
     const slots = computeSlots(n);
+    const { edge, gapX, gapY } = formatFor(n);
     expect(slots).toHaveLength(n);
-    expect(slots[0].width).toBeCloseTo((A4.width - 2 * PAGE_MARGIN - (cols - 1) * 6) / cols);
-    expect(slots[0].height).toBeCloseTo((A4.height - 2 * PAGE_MARGIN - (rows - 1) * 6) / rows);
+    expect(slots[0].width).toBeCloseTo((A4.width - 2 * edge - (cols - 1) * gapX) / cols);
+    expect(slots[0].height).toBeCloseTo((A4.height - 2 * edge - (rows - 1) * gapY) / rows);
     for (const s of slots) {
-      expect(s.x).toBeGreaterThanOrEqual(PAGE_MARGIN - 1e-9);
-      expect(s.y).toBeGreaterThanOrEqual(PAGE_MARGIN - 1e-9);
-      expect(s.x + s.width).toBeLessThanOrEqual(A4.width - PAGE_MARGIN + 1e-9);
-      expect(s.y + s.height).toBeLessThanOrEqual(A4.height - PAGE_MARGIN + 1e-9);
+      expect(s.x).toBeGreaterThanOrEqual(edge - 1e-9);
+      expect(s.y).toBeGreaterThanOrEqual(edge - 1e-9);
+      expect(s.x + s.width).toBeLessThanOrEqual(A4.width - edge + 1e-9);
+      expect(s.y + s.height).toBeLessThanOrEqual(A4.height - edge + 1e-9);
     }
   });
 
@@ -55,6 +56,70 @@ describe('computeSlots', () => {
   it('rejects unsupported counts', () => {
     expect(() => computeSlots(0)).toThrow();
     expect(() => computeSlots(17)).toThrow();
+  });
+});
+
+// The two daily print formats must stay identical to labels/tools/mixed_sheet.py (user, 7 Dec 2026).
+describe('exact print formats', () => {
+  const mm = (pt) => (pt / 72) * 25.4;
+
+  it('12 per sheet (Meesho): 4 x 3, cell 51.1 x 96.4 mm, edge 1.8 mm, gap 0.7 mm across / 2.1 mm down', () => {
+    const slots = computeSlots(12);
+    expect(slots).toHaveLength(12);
+    expect(slots[0].width).toBeCloseTo(144.82, 2);
+    expect(slots[0].height).toBeCloseTo(273.3, 1);
+    expect(slots[1].x - (slots[0].x + slots[0].width)).toBeCloseTo(2);
+    expect(slots[0].y - (slots[4].y + slots[4].height)).toBeCloseTo(6);
+    expect(slots[0].x).toBeCloseTo(5);
+    expect(A4.width - (slots[3].x + slots[3].width)).toBeCloseTo(5);
+    expect(A4.height - (slots[0].y + slots[0].height)).toBeCloseTo(5);
+    expect(slots[8].y).toBeCloseTo(5);
+    expect(mm(slots[0].width)).toBeCloseTo(51.1, 1);
+    expect(mm(slots[0].height)).toBeCloseTo(96.4, 1);
+  });
+
+  it('9 per sheet (Amazon): 3 x 3, cell 191.76 x 273.96 pt, edge 5 pt, gap 5 pt both ways', () => {
+    const slots = computeSlots(9);
+    expect(slots[0].width).toBeCloseTo(191.76, 2);
+    expect(slots[0].height).toBeCloseTo(273.96, 2);
+    expect(slots[1].x - (slots[0].x + slots[0].width)).toBeCloseTo(5);
+    expect(slots[0].y - (slots[3].y + slots[3].height)).toBeCloseTo(5);
+    expect(slots[0].x).toBeCloseTo(5);
+    expect(slots[8].y).toBeCloseTo(5);
+  });
+
+  it('12 per sheet cuts only across the visible 2.1 mm gaps; 9 per sheet both ways', () => {
+    const lines12 = computeCutLines(12);
+    expect(lines12).toHaveLength(2);
+    expect(lines12.every((l) => l.y1 === l.y2)).toBe(true);
+    expect(computeCutLines(9)).toHaveLength(4);
+  });
+
+  it('only Meesho labels are stretched on a 12 sheet; 13+ stretches every label', () => {
+    expect(fillsLabel(12, 'meesho')).toBe(true);
+    expect(fillsLabel(12, 'amazon')).toBe(false);
+    expect(fillsLabel(12, 'flipkart')).toBe(false);
+    expect(fillsLabel(9, 'meesho')).toBe(false);
+    expect(fillsLabel(16, 'amazon')).toBe(true);
+  });
+
+  it('a Meesho label (573 x 341.5 pt) fills its 12-per-sheet cell edge to edge, turned 90 degrees', () => {
+    const slot = computeSlots(12)[0];
+    const p = placeInSlot(slot, 573, 341.5, 0, { fill: true });
+    expect(p.rotate).toBe(90);
+    const b = drawnBounds(p);
+    expect(b.minX).toBeCloseTo(slot.x);
+    expect(b.maxX).toBeCloseTo(slot.x + slot.width);
+    expect(b.minY).toBeCloseTo(slot.y);
+    expect(b.maxY).toBeCloseTo(slot.y + slot.height);
+  });
+
+  it('an Amazon 4x6 label (288 x 432 pt) keeps its shape in the 9-per-sheet cell', () => {
+    const slot = computeSlots(9)[0];
+    const p = placeInSlot(slot, 288, 432, 0, { fill: false });
+    expect(p.rotate).toBe(0);
+    expect(p.width / p.height).toBeCloseTo(288 / 432);
+    expect(p.height).toBeCloseTo(slot.height); // height-limited: 65 x 97 mm, the biggest that fits
   });
 });
 
