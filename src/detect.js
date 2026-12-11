@@ -3,6 +3,7 @@
 
 import { readCode128 } from './barcode.js';
 import { awbId, findAsin, findOrderId } from './order-id.js';
+import { findSku } from './sku.js';
 import { LABEL_HEIGHT_FRACTION } from './presets.js';
 
 // Checked in order. Meesho label PDFs often don't contain the word "Meesho",
@@ -149,7 +150,7 @@ export function inkBox(image, region, { threshold = 235, gap = 4, thin = 3 } = {
 //   image is the page rendered at `scale` (RGBA ImageData-like); platformHint is the
 //   platform known from the file itself (metadata / image source), used when the page's
 //   own text doesn't name one.
-// Returns one entry per label found: { platform, skip, reason?, crop: { x, y, w, h }, orderId, uid }
+// Returns one entry per label found: { platform, skip, reason?, crop: { x, y, w, h }, orderId, uid, asin, sku }
 // (crop in view-space points). Invoice-only or blank pages give a single skipped entry,
 // with no order ID: an invoice must never stand in for its label as the "original".
 export function detectLabels(page) {
@@ -177,12 +178,13 @@ export function detectLabels(page) {
     const text = hasText ? rowText(page.items, r) : '';
     const id = hasText ? findOrderId(platform, text) : awbId(readCode128(subImage(page.image, box)));
     const asin = platform === 'amazon' && hasText ? findAsin(text) : null;
-    labels.push({ platform, skip: false, crop: { x, y, w: right - x, h: lower - y }, ...NO_ID, ...id, asin });
+    const sku = hasText ? findSku(platform, text) : null;
+    labels.push({ platform, skip: false, crop: { x, y, w: right - x, h: lower - y }, ...NO_ID, ...id, asin, sku });
   }
   return labels.length ? labels : [{ platform, skip: true, reason: 'blank', crop: fullPage(page), ...NO_ID }];
 }
 
-const NO_ID = { orderId: null, uid: null, asin: null };
+const NO_ID = { orderId: null, uid: null, asin: null, sku: null };
 
 // Smallest label side, in points (1 inch). Shipping labels are about 4 x 6 inches.
 const MIN_LABEL_SIDE = 72;

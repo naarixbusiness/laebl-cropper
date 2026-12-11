@@ -613,6 +613,12 @@ select.platform-pick {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere; /* the whole ID must stay readable: the last digits tell labels apart */
 }
+.card-sku {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 .card-order.missing {
   font-weight: 500;
   color: #b45309;

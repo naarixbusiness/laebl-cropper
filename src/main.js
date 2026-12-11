@@ -19,6 +19,7 @@ import { asPdfBytes, fileKind } from './image-input.js';
 import { contentName, filesFromText } from './paste.js';
 import { drawSheetPreview } from './preview.js';
 import { showSheetViewer } from './sheet-viewer.js';
+import { skuGroups, sortBySku } from './sku.js';
 import * as store from './store.js';
 
 const PREVIEW_SCALE = 1.5;
@@ -28,7 +29,7 @@ const SETTINGS_KEY = 'label-cropper-settings';
 
 const files = new Map(); // fileKey -> { name, bytes, doc, vector }
 // { key, fileId, pageIndex, index, perPage, platform, crop, skip, reason, thumb (blob URL),
-//   orderId, uid, duplicate, reprint }
+//   orderId, uid, sku, duplicate, reprint }
 let labels = [];
 const printHistory = new Map(); // uid -> print record (see history.js)
 let filter = 'all';
@@ -44,6 +45,7 @@ const perPageSelect = $('#per-page');
 const cutLinesInput = $('#cut-lines');
 const reviewCardInput = $('#review-card');
 const includePrintedInput = $('#include-printed');
+const sortSkuInput = $('#sort-sku');
 const previewCanvas = $('#preview');
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 const isIOS =
@@ -77,6 +79,7 @@ function syncReviewCard() {
     : `Only up to ${MAX_PER_PAGE_WITH_CARD} labels per sheet — labels would be too small`;
 }
 includePrintedInput.checked = saved.includePrinted ?? false;
+sortSkuInput.checked = saved.sortSku ?? true; // user 11 Dec 2026: the product with the most orders first
 
 function loadSettings() {
   try {
@@ -93,6 +96,7 @@ function saveSettings() {
       cutLines: cutLinesInput.checked,
       reviewCard: reviewCardWanted,
       includePrinted: includePrintedInput.checked,
+      sortSku: sortSkuInput.checked,
     }),
   );
 }
@@ -119,6 +123,11 @@ includePrintedInput.addEventListener('change', () => {
   saveSettings();
   sheetIndex = 0;
   render();
+});
+sortSkuInput.addEventListener('change', () => {
+  saveSettings();
+  sheetIndex = 0;
+  updateSummary();
 });
 
 // ---------- adding files ----------
@@ -328,6 +337,7 @@ async function addFile(record, overrides, onPage) {
         orderId: result.orderId,
         uid: result.uid,
         asin: result.asin, // Amazon product, for the review card QR
+        sku: result.sku, // product code, for the SKU sort
         duplicate: false, // set by markDuplicates()
         reprint: saved.reprint ?? false,
       };
@@ -479,6 +489,7 @@ function renderCard(label) {
     : label.reason
       ? ''
       : '<span class="card-order missing">No order ID found</span>';
+  const sku = label.sku ? `<span class="card-sku">${escapeHtml(label.sku)}</span>` : '';
   const switchTitle = label.duplicate ? 'Duplicate — the first copy is printed instead' : 'Include in print';
   card.innerHTML = `
     <div class="thumb">
@@ -491,6 +502,7 @@ function renderCard(label) {
       <span class="card-info">
         <span class="card-name" title="${escapeHtml(file.name)}"><b>${where}</b> · ${escapeHtml(file.name)}</span>
         ${order}
+        ${sku}
       </span>
       <input type="checkbox" class="switch" title="${switchTitle}" aria-label="${switchTitle}"
         ${included ? 'checked' : ''} ${label.duplicate ? 'disabled' : ''} />
@@ -598,8 +610,20 @@ function printFilter() {
   return PLATFORMS.includes(filter) ? filter : null;
 }
 const inPrintScope = (l) => !printFilter() || l.platform === printFilter();
+// With "Sort by SKU" on, the product with the most labels comes first (all platforms together),
+// so a few labels of another product are never lost between 100-200 of the main one.
 function activeLabels() {
-  return labels.filter((l) => isIncluded(l) && inPrintScope(l));
+  const chosen = labels.filter((l) => isIncluded(l) && inPrintScope(l));
+  return sortSkuInput.checked ? sortBySku(chosen) : chosen;
+}
+
+// "NX-MRP-421 ×153 (sheets 1-13) · NX-SILSOCK-01 ×8 (sheet 13)", shown under the switch.
+function skuListText(chosen) {
+  if (!sortSkuInput.checked || !chosen.length) return '';
+  const sheets = (g) => (g.firstSheet === g.lastSheet ? `sheet ${g.firstSheet}` : `sheets ${g.firstSheet}-${g.lastSheet}`);
+  return skuGroups(chosen, perPage())
+    .map((g) => `${g.sku ?? 'SKU not found'} ×${g.count} (${sheets(g)})`)
+    .join(' · ');
 }
 
 function updateSummary() {
@@ -621,6 +645,7 @@ function updateSummary() {
     .filter(Boolean)
     .join(' · ');
   for (const el of $$('.js-scope')) el.textContent = scope;
+  $('#sku-list').textContent = skuListText(activeLabels());
   $('#history-count').textContent = `${printHistory.size} order${printHistory.size === 1 ? '' : 's'} saved as printed`;
   $('#clear-history').disabled = printHistory.size === 0;
   for (const b of [...downloadButtons, ...shareButtons]) b.disabled = busy || active === 0;

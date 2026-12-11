@@ -20,6 +20,14 @@ These two settings are laid out exactly like the shop's `labels/tools/mixed_shee
 
 On a 12-per-page sheet only Meesho labels are stretched; Amazon / Flipkart labels on the same sheet keep their shape. The review card is not available at 9 and 12 (the label fills the whole cell); it works up to 8 per page. Test-scan one printed AWB barcode of a stretched Meesho sheet before real use.
 
+## Sort by SKU (11 Dec 2026)
+
+Print settings → **Sort by SKU** (on by default). The labels of the product with the most orders come first, then the product with fewer, and so on, **all three platforms counted together** (same SKU text = same product). So the few labels of another product sit together at the end instead of being lost between 100-200 labels of the main one.
+
+- SKU is read from the label text: Meesho (*Product Details → SKU*), Flipkart (*SKU ID | Description*), Amazon (the code in brackets after the ASIN on the invoice row, e.g. `B0HSP697QK ( NX-SILSOCK-01 )`). With several products in one order the first row counts. Labels that are only an image (no text) have no SKU and go last.
+- Equal counts: by SKU name A to Z. Inside one SKU the labels keep the order they were loaded in. Only the labels that go into the PDF are counted (skipped, duplicate and already-printed ones are not).
+- Under the switch the app lists `NX-MRP-421 ×153 (sheets 1-13) · NX-SILSOCK-01 ×8 (sheet 13)`; every label card shows its SKU. The preview and the downloaded PDF use the same order. Switch it off to get the load order back.
+
 ## Using it on a phone (with WhatsApp sharing)
 
 Sharing from WhatsApp needs the app on an **HTTPS** site (this repo deploys to Netlify via `netlify.toml`). Then:
