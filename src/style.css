@@ -1205,3 +1205,7 @@ select:focus {
 .switch:disabled {
   cursor: not-allowed;
 }
+
+#sku-list { white-space: pre-line; }
+.card-sku.missing { color: #d92d20; }
+#sku-check.warn-text { color: #d92d20; font-weight: 600; }

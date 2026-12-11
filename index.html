@@ -159,7 +159,12 @@
             <span>Sort by SKU<small>Product with the most orders first, then fewer (all platforms together)</small></span>
             <input id="sort-sku" type="checkbox" class="switch" checked />
           </label>
+          <label class="switch-row" id="sort-product-row">
+            <span>Group the same product together<small>NX-MRP-879, NX-MRP-945 ... = one product (NX-MRP), so other products come in their own block</small></span>
+            <input id="sort-product" type="checkbox" class="switch" checked />
+          </label>
           <p id="sku-list" class="hint"></p>
+          <p id="sku-check" class="hint"></p>
           <label class="switch-row">
             <span>Include already printed labels<small>Off: the PDF has only new orders</small></span>
             <input id="include-printed" type="checkbox" class="switch" />

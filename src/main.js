@@ -19,7 +19,7 @@ import { asPdfBytes, fileKind } from './image-input.js';
 import { contentName, filesFromText } from './paste.js';
 import { drawSheetPreview } from './preview.js';
 import { showSheetViewer } from './sheet-viewer.js';
-import { skuGroups, sortBySku } from './sku.js';
+import { productGroups, skuCheck, skuGroups, sortBySku } from './sku.js';
 import * as store from './store.js';
 
 const PREVIEW_SCALE = 1.5;
@@ -46,6 +46,7 @@ const cutLinesInput = $('#cut-lines');
 const reviewCardInput = $('#review-card');
 const includePrintedInput = $('#include-printed');
 const sortSkuInput = $('#sort-sku');
+const sortProductInput = $('#sort-product');
 const previewCanvas = $('#preview');
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 const isIOS =
@@ -80,6 +81,7 @@ function syncReviewCard() {
 }
 includePrintedInput.checked = saved.includePrinted ?? false;
 sortSkuInput.checked = saved.sortSku ?? true; // user 11 Dec 2026: the product with the most orders first
+sortProductInput.checked = saved.sortProduct ?? true; // user 11 Dec 2026: all catalogs (SKUs) of one product together
 
 function loadSettings() {
   try {
@@ -97,6 +99,7 @@ function saveSettings() {
       reviewCard: reviewCardWanted,
       includePrinted: includePrintedInput.checked,
       sortSku: sortSkuInput.checked,
+      sortProduct: sortProductInput.checked,
     }),
   );
 }
@@ -124,11 +127,13 @@ includePrintedInput.addEventListener('change', () => {
   sheetIndex = 0;
   render();
 });
-sortSkuInput.addEventListener('change', () => {
-  saveSettings();
-  sheetIndex = 0;
-  updateSummary();
-});
+for (const input of [sortSkuInput, sortProductInput]) {
+  input.addEventListener('change', () => {
+    saveSettings();
+    sheetIndex = 0;
+    updateSummary();
+  });
+}
 
 // ---------- adding files ----------
 
@@ -489,7 +494,11 @@ function renderCard(label) {
     : label.reason
       ? ''
       : '<span class="card-order missing">No order ID found</span>';
-  const sku = label.sku ? `<span class="card-sku">${escapeHtml(label.sku)}</span>` : '';
+  const sku = label.sku
+    ? `<span class="card-sku">${escapeHtml(label.sku)}</span>`
+    : label.skip
+      ? ''
+      : '<span class="card-sku missing">SKU not found</span>';
   const switchTitle = label.duplicate ? 'Duplicate — the first copy is printed instead' : 'Include in print';
   card.innerHTML = `
     <div class="thumb">
@@ -614,16 +623,35 @@ const inPrintScope = (l) => !printFilter() || l.platform === printFilter();
 // so a few labels of another product are never lost between 100-200 of the main one.
 function activeLabels() {
   const chosen = labels.filter((l) => isIncluded(l) && inPrintScope(l));
-  return sortSkuInput.checked ? sortBySku(chosen) : chosen;
+  return sortSkuInput.checked ? sortBySku(chosen, { byProduct: sortProductInput.checked }) : chosen;
 }
 
 // "NX-MRP-421 ×153 (sheets 1-13) · NX-SILSOCK-01 ×8 (sheet 13)", shown under the switch.
 function skuListText(chosen) {
   if (!sortSkuInput.checked || !chosen.length) return '';
   const sheets = (g) => (g.firstSheet === g.lastSheet ? `sheet ${g.firstSheet}` : `sheets ${g.firstSheet}-${g.lastSheet}`);
-  return skuGroups(chosen, perPage())
-    .map((g) => `${g.sku ?? 'SKU not found'} ×${g.count} (${sheets(g)})`)
-    .join(' · ');
+  if (!sortProductInput.checked) {
+    return skuGroups(chosen, perPage())
+      .map((g) => `${g.sku ?? 'SKU not found'} ×${g.count} (${sheets(g)})`)
+      .join(' · ');
+  }
+  // One line per product: "NX-MRP ×177 (sheets 1-15): NX-MRP-879 ×151, NX-MRP-945 ×9, ..."
+  return productGroups(chosen, perPage())
+    .map((g) => {
+      const skus = g.skus.length === 1 && g.skus[0].sku === g.product ? '' : `: ${g.skus.map((s) => `${s.sku} ×${s.count}`).join(', ')}`;
+      return `${g.product ?? 'SKU not found'} ×${g.count} (${sheets(g)})${skus}`;
+    })
+    .join('\n');
+}
+
+// Makes a wrong placement visible: every label in the PDF must have a readable SKU.
+function skuCheckText(chosen) {
+  if (!sortSkuInput.checked || !chosen.length) return { text: '', warn: false };
+  const { total, withSku, without } = skuCheck(chosen);
+  if (!without.length) return { text: `✓ Check: all ${total} labels have a SKU, none is placed by guess.`, warn: false };
+  const ids = without.slice(0, 8).map((l) => (l.orderId ? `#${l.orderId}` : `${files.get(l.fileId)?.name ?? '?'} p${l.pageIndex + 1}`)).join(', ');
+  const more = without.length > 8 ? ` +${without.length - 8} more` : '';
+  return { text: `⚠ ${without.length} of ${total} labels have NO readable SKU (${withSku} have). They are placed LAST — find them by the red "SKU not found" on their card: ${ids}${more}`, warn: true };
 }
 
 function updateSummary() {
@@ -645,7 +673,12 @@ function updateSummary() {
     .filter(Boolean)
     .join(' · ');
   for (const el of $$('.js-scope')) el.textContent = scope;
-  $('#sku-list').textContent = skuListText(activeLabels());
+  const chosenNow = activeLabels();
+  $('#sku-list').textContent = skuListText(chosenNow);
+  const check = skuCheckText(chosenNow);
+  $('#sku-check').textContent = check.text;
+  $('#sku-check').classList.toggle('warn-text', check.warn);
+  $('#sort-product-row').hidden = !sortSkuInput.checked;
   $('#history-count').textContent = `${printHistory.size} order${printHistory.size === 1 ? '' : 's'} saved as printed`;
   $('#clear-history').disabled = printHistory.size === 0;
   for (const b of [...downloadButtons, ...shareButtons]) b.disabled = busy || active === 0;

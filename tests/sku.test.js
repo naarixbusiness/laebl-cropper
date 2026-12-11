@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findSku, skuGroups, sortBySku } from '../src/sku.js';
+import { findSku, productGroups, productOf, skuCheck, skuGroups, sortBySku } from '../src/sku.js';
 
 describe('findSku', () => {
   it('Meesho: the cell under "SKU", in the row with the sub-order number', () => {
@@ -42,7 +42,7 @@ describe('sortBySku', () => {
     const list = [
       L(1, 'B'), L(2, 'A'), L(3, 'C'), L(4, 'A'), L(5, 'A'), L(6, 'B'),
     ];
-    expect(keys(sortBySku(list))).toBe('2 4 5 1 6 3'); // A x3, B x2, C x1
+    expect(keys(sortBySku(list, { byProduct: false }))).toBe('2 4 5 1 6 3'); // A x3, B x2, C x1
   });
 
   it('labels of one SKU keep the order they came in', () => {
@@ -89,5 +89,78 @@ describe('skuGroups', () => {
       { sku: 'NX-SILSOCK-01', count: 3, firstSheet: 2, lastSheet: 2 },
       { sku: null, count: 1, firstSheet: 2, lastSheet: 2 },
     ]);
+  });
+});
+
+describe('productOf', () => {
+  it('drops the last -number: catalogs of one product share a product code', () => {
+    expect(productOf('NX-MRP-879')).toBe('NX-MRP');
+    expect(productOf('NX-MRP-1004')).toBe('NX-MRP');
+    expect(productOf('NX-PEEL2-05')).toBe('NX-PEEL2');
+    expect(productOf('nx-nailclip-01')).toBe('NX-NAILCLIP');
+  });
+
+  it('a Flipkart -FK- marker is the same product as the Amazon / Meesho code', () => {
+    expect(productOf('NX-FK-SILSOCK-01')).toBe(productOf('NX-SILSOCK-01'));
+  });
+
+  it('a code with no -number is its own product; no SKU = null', () => {
+    expect(productOf('NX-CARDUSTER-P')).toBe('NX-CARDUSTER-P');
+    expect(productOf(null)).toBeNull();
+    expect(productOf('')).toBeNull();
+  });
+});
+
+describe('sortBySku by product (11 Dec 2026 PDF)', () => {
+  // The SKU counts of the user's real labels-2026-12-11.pdf (16 sheets).
+  const counts = {
+    'NX-MRP-879': 151, 'NX-MRP-945': 9, 'NX-PEEL2-05': 6, 'NX-MRP-1004': 4, 'NX-MRP-964': 3,
+    'NX-MRP-944': 2, 'NX-MRP-949': 2, 'NX-MOS-102': 1, 'NX-MRP-393': 1, 'NX-MRP-946': 1,
+    'NX-MRP-950': 1, 'NX-MRP-961': 1, 'NX-MRP-984': 1, 'NX-PEEL2-10': 1, 'NX-PEEL2-12': 1, 'NX-SLS-002': 1,
+  };
+  const labels = Object.entries(counts).flatMap(([sku, n]) => Array.from({ length: n }, () => ({ sku })));
+  // shuffle deterministically so the input order is not the answer
+  const shuffled = labels.map((l, i) => ({ l, k: (i * 7919) % 193 })).sort((a, b) => a.k - b.k).map((x) => x.l);
+
+  it('one block per product: all NX-MRP first, then PEEL2, then the single-label products', () => {
+    const order = productGroups(sortBySku(shuffled), 12).map((g) => `${g.product}x${g.count}`);
+    expect(order).toEqual(['NX-MRPx176', 'NX-PEEL2x8', 'NX-MOSx1', 'NX-SLSx1']);
+  });
+
+  it('inside the product: the SKU with the most labels first, ties by name', () => {
+    const [mrp] = productGroups(sortBySku(shuffled), 12);
+    expect(mrp.skus.map((s) => `${s.sku.slice(7)}x${s.count}`)).toEqual([
+      '879x151', '945x9', '1004x4', '964x3', '944x2', '949x2', '393x1', '946x1', '950x1', '961x1', '984x1',
+    ]);
+  });
+
+  it('strict SKU-wise (switch off) still works as before', () => {
+    const order = skuGroups(sortBySku(shuffled, { byProduct: false }), 12).map((g) => g.sku);
+    expect(order.slice(0, 7)).toEqual(['NX-MRP-879', 'NX-MRP-945', 'NX-PEEL2-05', 'NX-MRP-1004', 'NX-MRP-964', 'NX-MRP-944', 'NX-MRP-949']);
+  });
+
+  it('the same input always gives the same order, and no label is lost or doubled', () => {
+    const a = sortBySku(shuffled);
+    const b = sortBySku([...shuffled].reverse());
+    expect(a.length).toBe(labels.length);
+    expect(new Set(a).size).toBe(labels.length);
+    expect(skuGroups(a, 12).map((g) => `${g.sku}x${g.count}`)).toEqual(skuGroups(b, 12).map((g) => `${g.sku}x${g.count}`));
+  });
+
+  it('labels with no SKU stay last even when they are the most', () => {
+    const list = [{ sku: null }, { sku: null }, { sku: null }, { sku: 'NX-MRP-1' }];
+    expect(sortBySku(list).map((l) => l.sku)).toEqual(['NX-MRP-1', null, null, null]);
+  });
+});
+
+describe('skuCheck', () => {
+  it('says all is fine when every label has a SKU', () => {
+    expect(skuCheck([L(1, 'A'), L(2, 'B')])).toEqual({ total: 2, withSku: 2, without: [] });
+  });
+
+  it('lists the labels with no SKU', () => {
+    const missing = L(2, null);
+    expect(skuCheck([L(1, 'A'), missing, L(3, undefined)])).toMatchObject({ total: 3, withSku: 1 });
+    expect(skuCheck([L(1, 'A'), missing]).without).toEqual([missing]);
   });
 });
